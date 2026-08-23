@@ -10,20 +10,22 @@ interface ChamberVoidProps {
   compact?: boolean;
   immersive?: boolean;
   environmentUrl?: string | null;
+  still?: boolean;
 }
 
 export default function ChamberVoid({
   compact = false,
   immersive = false,
   environmentUrl = null,
+  still = false,
 }: ChamberVoidProps) {
   const hostRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const node = hostRef.current;
     if (!node) return undefined;
-    return startPhoenixWorld(node, compact, immersive, environmentUrl);
-  }, [compact, immersive, environmentUrl]);
+    return startPhoenixWorld(node, compact, immersive, environmentUrl, { still });
+  }, [compact, immersive, environmentUrl, still]);
 
   return (
     <div
