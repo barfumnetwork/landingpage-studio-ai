@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Phoenix lab</title>
+    <style>
+      html,
+      body,
+      #lab {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        background: #0a0c11;
+        overflow: hidden;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="lab"></div>
+    <script type="module">
+      import { startPhoenixWorld } from '/src/renderers/chamber/phoenixWorld.ts';
+      const params = new URLSearchParams(location.search);
+      const t = Number(params.get('t'));
+      if (Number.isFinite(t)) window.__PHOENIX_TIME__ = t;
+      if (params.get('phoenix') === 'silhouette') window.__PHOENIX_SILHOUETTE__ = true;
+      const node = document.getElementById('lab');
+      startPhoenixWorld(node, false, true, null);
+    </script>
+  </body>
+</html>

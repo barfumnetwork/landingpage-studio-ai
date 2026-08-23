@@ -1,106 +1,48 @@
 import {
   AmbientLight,
   Box3,
-  BoxGeometry,
   Color,
+  CubeCamera,
   DirectionalLight,
   Fog,
-  Group,
+  FogExp2,
   HemisphereLight,
-  Mesh,
-  MeshBasicMaterial,
-  MeshStandardMaterial,
-  Object3D,
+  type Object3D,
   PerspectiveCamera,
-  PlaneGeometry,
-  PMREMGenerator,
-  PointLight,
   Quaternion,
   Scene,
+  Sphere,
   Vector3,
-  type Texture,
-  type WebGLRenderer,
-  type WebGLRenderTarget,
+  WebGLCubeRenderTarget,
+  HalfFloatType,
+  LinearFilter,
+  LinearMipmapLinearFilter,
 } from 'three';
 import { createRendererRuntime, isDesktopPointer } from '../shared/createRendererRuntime';
 import { readScrollProgress } from '../shared/scrollProgress';
-import { createPhoenixRig } from './phoenixGeometry';
-import { createGlassMaterial } from './phoenixGlass';
+import { buildPhoenixRig, loadPhoenixParts, type PhoenixRig } from './phoenixAsset';
+import { createCrystalMaterials } from './crystalMaterial';
+import { createBackLight, createChamberEnvironment, createCinematicWorld } from './cinematicWorld';
+import {
+  BEATS,
+  createCameraTrack,
+  fitDistance,
+  flightBank,
+  orbitAngle,
+  sampleFlight,
+  smoothDamp,
+  type CameraSample,
+  type Damped,
+} from './cinematicCamera';
+import { createPostChain, type PostChain } from './postFx';
 import styles from './ChamberVoid.module.css';
 
-type Shot = {
-  t: number;
-  x: number;
-  y: number;
-  z: number;
-};
-
-const FLIGHT: Shot[] = [
-  { t: 0, x: 0.15, y: 0.85, z: 0 },
-  { t: 0.16, x: -0.35, y: 1.25, z: 0.2 },
-  { t: 0.32, x: 0.55, y: 1.05, z: 0.55 },
-  { t: 0.5, x: -0.25, y: 1.12, z: 0.7 },
-  { t: 0.68, x: 0.4, y: 1.22, z: 0.25 },
-  { t: 1, x: 0.1, y: 0.95, z: 0.05 },
-];
-
-const CAMERA: Shot[] = [
-  { t: 0, x: -4.4, y: 1.35, z: 2.15 },
-  { t: 0.16, x: -3.6, y: 0.15, z: 2.9 },
-  { t: 0.32, x: -5.0, y: 1.25, z: 1.7 },
-  { t: 0.5, x: -1.4, y: 1.05, z: 3.8 },
-  { t: 0.68, x: 3.2, y: 1.15, z: 3.0 },
-  { t: 0.88, x: -3.4, y: 1.45, z: 4.2 },
-  { t: 1, x: -3.0, y: 1.25, z: 3.9 },
-];
-
-const LOOK: Shot[] = [
-  { t: 0, x: 0.15, y: 0.12, z: -0.55 },
-  { t: 0.16, x: 0.1, y: 0.22, z: -0.28 },
-  { t: 0.32, x: 0.45, y: 0.08, z: 0.05 },
-  { t: 0.5, x: 0.08, y: 0.06, z: -0.08 },
-  { t: 0.68, x: 0.12, y: 0.05, z: -0.04 },
-  { t: 0.88, x: 0.16, y: 0.14, z: -0.22 },
-  { t: 1, x: 0.12, y: 0.1, z: -0.18 },
-];
-
-const TMP = new Vector3();
-const TMP_B = new Vector3();
-const AIM = new Vector3();
-const PREV_Q = new Quaternion();
-const NEXT_Q = new Quaternion();
-const BOX = new Box3();
-const SIZE = new Vector3();
-
-function lerp(a: number, b: number, t: number): number {
-  return a + (b - a) * t;
-}
-
-function smooth(t: number): number {
-  const x = Math.min(1, Math.max(0, t));
-  return x * x * (3 - 2 * x);
-}
-
-function sampleShot(keys: Shot[], scroll: number, out: Vector3): void {
-  const t = smooth(scroll);
-  let from = keys[0];
-  let to = keys[1];
-  for (let i = 0; i < keys.length - 1; i += 1) {
-    const a = keys[i];
-    const b = keys[i + 1];
-    if (!a || !b) continue;
-    if (t >= a.t && t <= b.t) {
-      from = a;
-      to = b;
-      break;
-    }
-    from = a;
-    to = b;
-  }
-  if (!from || !to) return;
-  const u = smooth((t - from.t) / Math.max(to.t - from.t, 0.0001));
-  out.set(lerp(from.x, to.x, u), lerp(from.y, to.y, u), lerp(from.z, to.z, u));
-}
+/**
+ * Haze brighter than the stone: aerial perspective. Distance goes lighter,
+ * so the nave reads as layers instead of a dark room of grey boxes.
+ */
+const FOG_COLOR = 0x5c6673;
+const BG_COLOR = 0x0a0c11;
 
 function readSilhouetteFlag(): boolean {
   if (typeof window === 'undefined') return false;
@@ -116,67 +58,16 @@ function readSilhouetteFlag(): boolean {
 function isPortraitHost(node: HTMLDivElement): boolean {
   const width = node.clientWidth || window.innerWidth;
   const height = node.clientHeight || window.innerHeight;
-  return height > width * 1.05 && Math.min(width, window.innerWidth) <= 720;
+  return height > width * 1.05 && Math.min(width, window.innerWidth) <= 820;
 }
 
-function wingCycle(scroll: number): { dihedral: number; fold: number; sweep: number } {
-  const keys = [
-    { t: 0, dihedral: 0.04, fold: 0.02, sweep: 0.02 },
-    { t: 0.32, dihedral: 0.14, fold: 0.0, sweep: -0.03 },
-    { t: 0.52, dihedral: 0.02, fold: 0.06, sweep: 0.05 },
-    { t: 0.7, dihedral: -0.04, fold: 0.08, sweep: 0.07 },
-    { t: 1, dihedral: 0.04, fold: 0.02, sweep: 0.02 },
-  ];
-  let from = keys[0]!;
-  let to = keys[1]!;
-  for (let i = 0; i < keys.length - 1; i += 1) {
-    const a = keys[i]!;
-    const b = keys[i + 1]!;
-    if (scroll >= a.t && scroll <= b.t) {
-      from = a;
-      to = b;
-      break;
-    }
-    from = a;
-    to = b;
-  }
-  const u = smooth((scroll - from.t) / Math.max(to.t - from.t, 0.0001));
-  return {
-    dihedral: lerp(from.dihedral, to.dihedral, u),
-    fold: lerp(from.fold, to.fold, u),
-    sweep: lerp(from.sweep, to.sweep, u),
-  };
+function smoothstep(edge0: number, edge1: number, x: number): number {
+  const t = Math.min(1, Math.max(0, (x - edge0) / Math.max(edge1 - edge0, 1e-6)));
+  return t * t * (3 - 2 * t);
 }
 
-function restX(obj: Object3D): number {
-  return typeof obj.userData.restX === 'number' ? obj.userData.restX : obj.rotation.x;
-}
-
-function restY(obj: Object3D): number {
-  return typeof obj.userData.restY === 'number' ? obj.userData.restY : obj.rotation.y;
-}
-
-function restZ(obj: Object3D): number {
-  return typeof obj.userData.restZ === 'number' ? obj.userData.restZ : obj.rotation.z;
-}
-
-function keepInFrame(
-  camera: PerspectiveCamera,
-  root: Object3D,
-  camPos: Vector3,
-  look: Vector3,
-  portrait: boolean,
-): void {
-  BOX.setFromObject(root);
-  BOX.getSize(SIZE);
-  const span = Math.max(SIZE.y, SIZE.x * (portrait ? 0.85 : 0.62), 1.6);
-  const fill = portrait ? 0.58 : 0.52;
-  const vFov = (camera.fov * Math.PI) / 180;
-  const need = span / (2 * Math.tan(vFov * 0.5) * fill);
-  TMP_B.copy(camPos).sub(look);
-  if (TMP_B.lengthSq() < 0.04) TMP_B.set(-1.1, 0.35, 0.8);
-  TMP_B.setLength(need);
-  camPos.copy(look).add(TMP_B);
+export interface PhoenixWorldOptions {
+  still?: boolean;
 }
 
 export function startPhoenixWorld(
@@ -184,9 +75,11 @@ export function startPhoenixWorld(
   compact: boolean,
   immersive: boolean,
   environmentUrl: string | null,
+  options: PhoenixWorldOptions = {},
 ): (() => void) | undefined {
   void environmentUrl;
   const silhouette = readSilhouetteFlag();
+  const still = Boolean(options.still);
   const portrait = !compact && isPortraitHost(node);
 
   if (silhouette) {
@@ -197,456 +90,566 @@ export function startPhoenixWorld(
   const runtime = createRendererRuntime({
     node,
     fallbackClass: styles.fallback,
-    antialias: true,
+    antialias: compact || silhouette,
     alpha: false,
     desktopDpr: compact ? 1 : immersive ? 1.5 : 1.35,
-    mobileDpr: compact ? 1 : 1.12,
+    mobileDpr: compact ? 1 : 1.15,
     compact,
     toneMapping: silhouette ? 'none' : 'aces',
   });
   if (!runtime) return undefined;
   const gl = runtime;
   const { renderer } = gl;
-  renderer.toneMappingExposure = silhouette ? 1 : compact ? 1.0 : 0.9;
+  const targetExposure = silhouette ? 1 : compact ? 1.2 : 1.15;
+  renderer.toneMappingExposure = silhouette || still ? targetExposure : 0;
+  renderer.transmissionResolutionScale = compact ? 0.35 : portrait ? 0.4 : 0.5;
+
+  const hazeDensity = compact ? 0.008 : portrait ? 0.005 : 0.0044;
 
   const scene = new Scene();
   if (silhouette) {
     scene.background = new Color(0x7a7a7a);
-    scene.fog = null;
   } else {
-    scene.background = new Color(0x151311);
-    scene.fog = new Fog(0x1c1814, compact ? 8 : 10, compact ? 22 : 36);
+    scene.background = new Color(BG_COLOR);
+    scene.fog = compact ? new Fog(FOG_COLOR, 8, 60) : new FogExp2(FOG_COLOR, hazeDensity);
   }
 
-  const env = silhouette ? null : createPhoenixEnv(renderer);
+  const camera = new PerspectiveCamera(38, 1, 0.1, 900);
+  camera.position.set(6, 2, 12);
+
+  const key = new DirectionalLight(0xf3e0ba, silhouette ? 0 : 3.2);
+  key.position.set(-9, 16, 8);
+  const fill = new DirectionalLight(0x93a2ac, silhouette ? 0 : 1.05);
+  fill.position.set(12, 3, -9);
+  const bounce = new DirectionalLight(0xc58a4b, silhouette ? 0 : 0.5);
+  bounce.position.set(2, -12, 4);
+  const back = new DirectionalLight(0xe8d3ab, silhouette ? 0 : 0.55);
+  back.position.set(10, 9, -7);
+  const hemi = new HemisphereLight(0x8a8780, 0x241d17, silhouette ? 0 : 0.42);
+  const ambient = new AmbientLight(0x2a251f, silhouette ? 0 : 0.22);
+  const rim = new DirectionalLight(0xe6cfa5, silhouette ? 0 : 2.2);
+  scene.add(key, fill, bounce, back, hemi, ambient, rim);
+
+  const env = silhouette ? null : createChamberEnvironment(renderer);
   if (env) {
     scene.environment = env.texture;
     gl.track(env);
   }
 
-  const camera = new PerspectiveCamera(portrait ? 38 : compact ? 32 : 36, 1, 0.12, 90);
-  camera.position.set(compact ? -2.1 : portrait ? -0.35 : -2.8, compact ? 0.9 : portrait ? 0.2 : 0.35, compact ? 4.4 : portrait ? 4.2 : 5.4);
-
-  const key = new DirectionalLight(0xc58a4b, silhouette ? 0 : compact ? 1.35 : 1.55);
-  key.position.set(-4.6, 7.8, 5.4);
-  const rim = new PointLight(0xe6cfa5, silhouette ? 0 : compact ? 1.7 : 2.1, 16, 1.15);
-  const bounce = new PointLight(0xc58a4b, silhouette ? 0 : 0.38, 14, 1.8);
-  bounce.position.set(0.2, -2.4, 1.6);
-  if (!silhouette) {
-    const hemi = new HemisphereLight(0x8299a0, 0x2a2520, 0.4);
-    const ambient = new AmbientLight(0x2a2520, 0.18);
-    const fill = new DirectionalLight(0x8299a0, 0.24);
-    fill.position.set(6.8, 1.2, -2.4);
-    scene.add(hemi, ambient, key, fill, rim, bounce);
+  const reach = compact ? 120 : portrait ? 300 : 350;
+  const world = silhouette ? null : createCinematicWorld({ compact, reach, dust: compact ? 260 : portrait ? 900 : 1800 });
+  if (world) {
+    scene.add(world.root);
+    world.setHaze(hazeDensity);
+    gl.track(world);
   }
 
-  const hall = silhouette ? new Group() : createHall(compact);
-  scene.add(hall);
-  const foreground = hall.userData.foreground as Group | undefined;
-  const midground = hall.userData.midground as Group | undefined;
-  const background = hall.userData.background as Group | undefined;
+  const cubeTarget = silhouette
+    ? null
+    : new WebGLCubeRenderTarget(compact ? 96 : 160, {
+        type: HalfFloatType,
+        generateMipmaps: true,
+        minFilter: LinearMipmapLinearFilter,
+        magFilter: LinearFilter,
+      });
+  const cubeCamera = cubeTarget ? new CubeCamera(0.4, 900, cubeTarget) : null;
+  if (cubeTarget) gl.track(cubeTarget);
 
-  const phoenix = createPhoenixRig(compact, { silhouette: true, portrait });
-  scene.add(phoenix.root);
-  rim.position.copy(phoenix.root.position);
+  const crystal = createCrystalMaterials({
+    rim: 0xe6cfa5,
+    attenuation: 0x2e3440,
+    sheen: 0x8299a0,
+    ior: 1.54,
+    dispersion: 0.03,
+    attenuationDistance: 9,
+    thickness: 0.6,
+    roughness: 0.22,
+    envIntensity: compact ? 1.0 : 1.35,
+    rimGain: compact ? 0.78 : 0.92,
+    specGain: compact ? 0.3 : 0.34,
+  });
+  crystal.setMatte(silhouette);
+  if (!silhouette) crystal.setFog(new Color(FOG_COLOR), hazeDensity);
+  else crystal.setFog(new Color(0x7a7a7a), 0);
+  gl.track(crystal);
 
-  const phoenixPos = new Vector3();
-  const camOff = new Vector3();
-  const camLook = new Vector3();
-  const lookOff = new Vector3();
+  const corridor = 42;
+  const backLight = silhouette ? null : createBackLight();
+  if (backLight) {
+    scene.add(backLight.mesh);
+    gl.track(backLight);
+  }
+
+  const sampleCamera = createCameraTrack(portrait);
+  const shot: CameraSample = {
+    dir: new Vector3(),
+    fill: 0.6,
+    fov: 38,
+    aim: new Vector3(),
+    roll: 0,
+    biasX: 0,
+    biasY: 0,
+  };
+
+  const flightPos = new Vector3();
+  const flightAhead = new Vector3();
+  const heading = new Vector3();
+  const subject = new Vector3();
+  const desired = new Vector3();
+  const lookTarget = new Vector3();
   const featherWorld = new Vector3();
-  const featherOrigin = new Vector3();
-  let featherReleased = false;
+  const featherScale = new Vector3(1, 1, 1);
+  const up = new Vector3(0, 1, 0);
+  const side = new Vector3();
+  const tmp = new Vector3();
+  const viewFwd = new Vector3();
+  const towards = new Vector3();
+  const viewRight = new Vector3();
+  const viewUp = new Vector3();
+  const prevQuat = new Quaternion();
+  const nextQuat = new Quaternion();
+  const bounds = new Box3();
+  const boundsSphere = new Sphere();
+  const hull: Vector3[] = Array.from({ length: 8 }, () => new Vector3());
+  const featherHull: Vector3[] = Array.from({ length: 8 }, () => new Vector3());
 
+  let rig: PhoenixRig | null = null;
+  let birdRadius = 2.0;
+  let envReady = false;
+  let post: PostChain | null = null;
   let raf = 0;
-  let elapsed = compact ? 1.2 : 0.25;
+  let disposed = false;
+  let elapsed = 0;
   let last = performance.now();
+  let frame = 0;
+  let ready = false;
+  let featherDetached = false;
+  let featherGrow = 1;
+  const featherOrigin = new Vector3();
+  const featherPos = new Vector3();
+  const featherLocal = new Vector3();
+  const scrollState: Damped = { value: 0, velocity: 0 };
+  let scrollRaw = 0;
   let pointerX = 0;
   let pointerY = 0;
   let dampX = 0;
   let dampY = 0;
-  let scroll = 0;
-  let scrollPrev = 0;
-  let scrollVel = 0;
-  let lastAspect = 0;
+  let lastWidth = 0;
+  let lastHeight = 0;
   const allowPointer = isDesktopPointer();
+  const fixedScroll = compact ? 0.4 : still ? 0.4 : null;
+  const targetHeight = compact ? 10 : 14;
+
+  interface Extent {
+    minX: number;
+    maxX: number;
+    minY: number;
+    maxY: number;
+  }
+  interface FrameProbe {
+    time: number;
+    radius: number;
+    distance: number;
+    fov: number;
+    fill: number;
+    ndc: Extent;
+    feather: Extent;
+    featherDist: number;
+    eye: { x: number; y: number; z: number };
+  }
+  const probe: FrameProbe = {
+    time: 0,
+    radius: 0,
+    distance: 0,
+    fov: 0,
+    fill: 0,
+    ndc: { minX: 0, maxX: 0, minY: 0, maxY: 0 },
+    feather: { minX: 0, maxX: 0, minY: 0, maxY: 0 },
+    featherDist: 0,
+    eye: { x: 0, y: 0, z: 0 },
+  };
+  if (!compact && !silhouette) {
+    (window as Window & { __PHOENIX_FRAME__?: () => FrameProbe }).__PHOENIX_FRAME__ = () => probe;
+    (window as Window & { __PHOENIX_TUNE__?: unknown }).__PHOENIX_TUNE__ = {
+      body: crystal.body,
+      edge: crystal.edge,
+      lights: { key, fill, bounce, back, hemi, ambient, rim },
+      emitters: world?.emitterRoles ?? {},
+      backLight,
+      lamps: world?.lamps ?? [],
+      surfaces: world ? { floor: world.floor, sky: world.sky } : {},
+      layers: world ? { near: world.near, mid: world.mid, far: world.far } : {},
+      scene,
+    };
+  }
+
+  function projectBox(corners: Vector3[], owner: Object3D, into: Extent): void {
+    into.minX = 1;
+    into.maxX = -1;
+    into.minY = 1;
+    into.maxY = -1;
+    for (let i = 0; i < corners.length; i += 1) {
+      tmp.copy(corners[i]!).applyMatrix4(owner.matrixWorld).project(camera);
+      into.minX = Math.min(into.minX, tmp.x);
+      into.maxX = Math.max(into.maxX, tmp.x);
+      into.minY = Math.min(into.minY, tmp.y);
+      into.maxY = Math.max(into.maxY, tmp.y);
+    }
+  }
+
+  function loadFeatherHull(rigRef: PhoenixRig): void {
+    const fb = rigRef.featherBox;
+    for (let i = 0; i < 8; i += 1) {
+      featherHull[i]!.set(
+        i & 1 ? fb.max.x : fb.min.x,
+        i & 2 ? fb.max.y : fb.min.y,
+        i & 4 ? fb.max.z : fb.min.z,
+      );
+    }
+  }
+
+  function measureFrame(time: number): void {
+    if (!rig) return;
+    projectBox(hull, rig.root, probe.ndc);
+    loadFeatherHull(rig);
+    projectBox(featherHull, rig.heroFeather, probe.feather);
+    probe.time = time;
+    probe.radius = birdRadius;
+    probe.distance = camera.position.distanceTo(subject);
+    probe.featherDist = camera.position.distanceTo(featherPos);
+    probe.fov = camera.fov;
+    probe.fill = (probe.ndc.maxY - probe.ndc.minY) / 2;
+    probe.eye = { x: camera.position.x, y: camera.position.y, z: camera.position.z };
+  }
 
   function onPointer(event: PointerEvent): void {
-    if (!allowPointer || silhouette) return;
+    if (!allowPointer || silhouette || compact) return;
     const rect = node.getBoundingClientRect();
     pointerX = ((event.clientX - rect.left) / rect.width) * 2 - 1;
     pointerY = ((event.clientY - rect.top) / rect.height) * 2 - 1;
   }
-
   node.addEventListener('pointermove', onPointer, { passive: true });
+
+  loadPhoenixParts()
+    .then((parts) => {
+      if (disposed) return;
+      rig = buildPhoenixRig(parts, crystal.body, silhouette ? null : crystal.edge, targetHeight);
+      scene.add(rig.root);
+      rig.root.updateWorldMatrix(true, true);
+      bounds.setFromObject(rig.root);
+      bounds.getBoundingSphere(boundsSphere);
+      birdRadius = boundsSphere.radius * 0.92;
+      for (let i = 0; i < 8; i += 1) {
+        hull[i]!.set(
+          i & 1 ? bounds.max.x : bounds.min.x,
+          i & 2 ? bounds.max.y : bounds.min.y,
+          i & 4 ? bounds.max.z : bounds.min.z,
+        );
+      }
+      rig.heroFeather.getWorldPosition(featherLocal);
+      ready = true;
+    })
+    .catch(() => {
+      node.classList.add(styles.fallback);
+    });
+
+  function ensurePost(width: number, height: number): void {
+    if (silhouette || compact) return;
+    if (!post) {
+      post = createPostChain(renderer, scene, camera, {
+        width,
+        height,
+        bloom: portrait ? 0.42 : 0.5,
+        grain: portrait ? 0.022 : 0.028,
+        vignette: portrait ? 0.34 : 0.44,
+        samples: portrait ? 2 : 4,
+      });
+      return;
+    }
+    post.resize(width, height);
+  }
+
+  function poseWings(rigRef: PhoenixRig, time: number, banking: number): void {
+    const beat = Math.sin(time * 0.52);
+    const dihedral = beat * 0.07 + 0.02;
+    const sweep = Math.sin(time * 0.52 - 0.6) * 0.03;
+    rigRef.leftWing.rotation.z = -dihedral + banking * 0.05;
+    rigRef.rightWing.rotation.z = dihedral + banking * 0.05;
+    rigRef.leftWing.rotation.y = sweep;
+    rigRef.rightWing.rotation.y = -sweep;
+  }
+
+  function featherFavour(time: number): number {
+    return smoothstep(0.56, 0.615, time) * (1 - smoothstep(0.665, 0.73, time));
+  }
+
+  function fitCorners(
+    corners: Vector3[],
+    owner: Object3D,
+    reference: Vector3,
+    widthCap: number,
+    heightCap: number,
+    vTan: number,
+    hTan: number,
+  ): number {
+    let need = 0;
+    const vSpan = Math.max(vTan * heightCap, 1e-4);
+    const hSpan = Math.max(hTan * widthCap, 1e-4);
+    for (let i = 0; i < corners.length; i += 1) {
+      tmp.copy(corners[i]!).applyMatrix4(owner.matrixWorld).sub(reference);
+      const lean = tmp.dot(viewFwd);
+      need = Math.max(need, Math.abs(tmp.dot(viewUp)) / vSpan + lean);
+      need = Math.max(need, Math.abs(tmp.dot(viewRight)) / hSpan + lean);
+    }
+    return need;
+  }
+
+  function frameSubject(aspect: number, time: number, orbit: number, rigRef: PhoenixRig): void {
+    sampleCamera(time, shot);
+    subject.copy(flightPos).addScaledVector(up, shot.aim.y * birdRadius);
+    viewFwd.copy(shot.dir).applyAxisAngle(up, orbit).normalize();
+    viewRight.crossVectors(viewFwd, up);
+    if (viewRight.lengthSq() < 1e-6) viewRight.set(1, 0, 0);
+    viewRight.normalize();
+    viewUp.crossVectors(viewRight, viewFwd).normalize();
+    if (shot.roll !== 0) {
+      viewRight.applyAxisAngle(viewFwd, shot.roll);
+      viewUp.applyAxisAngle(viewFwd, shot.roll);
+    }
+    const widthCap = Math.min(0.9, 0.97 - Math.abs(shot.biasX));
+    const heightCap = Math.min(shot.fill, 0.97 - Math.abs(shot.biasY));
+    const vTan = Math.tan((shot.fov * Math.PI) / 360);
+    const hTan = vTan * aspect;
+    let dist = fitCorners(hull, rigRef.root, subject, widthCap, heightCap, vTan, hTan);
+
+    const favour = featherDetached ? featherFavour(time) : 0;
+    if (favour > 0.01) {
+      subject.lerp(featherPos, favour);
+      loadFeatherHull(rigRef);
+      const need = fitCorners(featherHull, rigRef.heroFeather, featherPos, widthCap, heightCap, vTan, hTan);
+      const along = towards.copy(featherPos).sub(subject).dot(viewFwd);
+      dist += (need + along - dist) * favour;
+    }
+
+    dist = Math.max(dist, 13);
+    desired.copy(viewFwd).multiplyScalar(dist).add(subject);
+    desired.x += dampX * birdRadius * 0.12;
+    desired.y += dampY * birdRadius * 0.08;
+    const limit = corridor * 0.74;
+    if (Math.abs(desired.x) > limit) {
+      const before = desired.distanceTo(subject);
+      desired.x = Math.sign(desired.x) * limit;
+      const after = desired.distanceTo(subject);
+      const missing = before * before - after * after;
+      if (missing > 0) desired.z += Math.sqrt(missing);
+    }
+    desired.y = Math.max(-38, Math.min(54, desired.y));
+    lookTarget.copy(subject);
+    const throwDist = desired.distanceTo(subject);
+    const frameHalfH = Math.tan((shot.fov * Math.PI) / 360) * throwDist;
+    tmp.copy(subject).sub(desired).normalize();
+    side.crossVectors(tmp, up).normalize();
+    lookTarget.addScaledVector(side, -shot.biasX * frameHalfH * aspect);
+    lookTarget.addScaledVector(up, -shot.biasY * frameHalfH);
+  }
 
   function tick(now: number): void {
     raf = window.requestAnimationFrame(tick);
-    if (!gl.isRunning()) return;
-    const delta = Math.min((now - last) / 1000, 0.048);
+    if (!gl.isRunning()) {
+      last = now;
+      return;
+    }
+    const dt = Math.min((now - last) / 1000, 0.05);
+    const settle = Math.min((now - last) / 1000, 0.5);
     last = now;
-    elapsed += delta;
+    elapsed += dt;
+    frame += 1;
 
     const width = node.clientWidth || 1;
     const height = node.clientHeight || 1;
-    const aspect = width / height;
-    if (aspect !== lastAspect) {
-      lastAspect = aspect;
-      camera.aspect = aspect;
-      camera.fov = compact ? 32 : aspect < 0.86 ? 38 : immersive ? 36 : 35;
+    if (width !== lastWidth || height !== lastHeight) {
+      lastWidth = width;
+      lastHeight = height;
+      camera.aspect = width / height;
       camera.updateProjectionMatrix();
+      const dpr = renderer.getPixelRatio();
+      ensurePost(Math.round(width * dpr), Math.round(height * dpr));
     }
+    const aspect = width / height;
 
-    dampX += (pointerX - dampX) * 0.045;
-    dampY += (pointerY - dampY) * 0.045;
-    const rawScroll = compact ? 0.08 : readScrollProgress(node);
-    const instVel = (rawScroll - scrollPrev) / Math.max(delta, 0.001);
-    scrollPrev = rawScroll;
-    scrollVel += (instVel - scrollVel) * 0.16;
-    scrollVel *= Math.exp(-3.1 * delta);
-    if (!compact) scroll += (rawScroll - scroll) * 0.16;
-    else scroll = 0.08;
-
-    const phase = compact ? 0.22 : scroll;
-    const cycle = wingCycle(phase);
-
-    function poseWings(): void {
-      phoenix.leftWing.rotation.z = restZ(phoenix.leftWing) - cycle.dihedral;
-      phoenix.rightWing.rotation.z = restZ(phoenix.rightWing) + cycle.dihedral;
-      phoenix.leftWing.rotation.y = restY(phoenix.leftWing) - cycle.sweep;
-      phoenix.rightWing.rotation.y = restY(phoenix.rightWing) + cycle.sweep;
-      phoenix.leftWing.rotation.x = restX(phoenix.leftWing) + cycle.fold;
-      phoenix.rightWing.rotation.x = restX(phoenix.rightWing) + cycle.fold;
-      phoenix.tail.rotation.x = restX(phoenix.tail) + Math.sin(elapsed * 0.35 - 0.4) * 0.025;
-    }
-
-    if (silhouette && !compact) {
-      const nowPortrait = aspect < 0.86;
-      phoenix.root.position.set(0, 0, 0);
-      phoenix.root.rotation.set(nowPortrait ? 0.48 : 0.28, Math.PI + (nowPortrait ? 0.42 : 0.88), 0.05);
-      poseWings();
-      phoenix.root.updateWorldMatrix(true, true);
-      BOX.setFromObject(phoenix.root);
-      BOX.getCenter(AIM);
-      BOX.getSize(SIZE);
-      const radius = 0.52 * Math.max(SIZE.x, SIZE.y, SIZE.z, 1.2);
-      const vFov = (camera.fov * Math.PI) / 180;
-      const hFov = 2 * Math.atan(Math.tan(vFov * 0.5) * camera.aspect);
-      const fillY = nowPortrait ? 0.55 : 0.6;
-      const fillX = nowPortrait ? 0.8 : 0.84;
-      const dist = Math.max(radius / (Math.tan(vFov * 0.5) * fillY), radius / (Math.tan(hFov * 0.5) * fillX)) * 1.08;
-      if (nowPortrait) TMP.set(-0.48, 0.22, 1);
-      else TMP.set(-0.92, 0.28, 0.32);
-      TMP.normalize();
-      camera.position.copy(AIM).addScaledVector(TMP, dist);
-      camera.up.set(0, 1, 0);
-      camera.lookAt(AIM);
+    if (!ready || !rig) {
       renderer.render(scene, camera);
       return;
     }
 
-    const breathe = Math.sin(elapsed * 0.42) * 0.012;
-
-    if (compact) {
-      phoenix.root.position.set(0.06, 0.16, 0.04);
-      phoenix.root.rotation.set(0.2, Math.PI + 0.5, 0.04);
-      phoenix.leftWing.rotation.z = restZ(phoenix.leftWing) - cycle.dihedral;
-      phoenix.rightWing.rotation.z = restZ(phoenix.rightWing) + cycle.dihedral;
-      camera.position.set(-2.05 + dampX * 0.1, 1.02 + dampY * 0.06, 4.05);
-      AIM.set(0.26, 0.14, -0.38);
-      camera.lookAt(AIM);
-      rim.position.set(0.15, 0.55, 0.2);
-    } else if (portrait) {
-      phoenix.root.position.set(0.02, -0.15 + Math.sin(elapsed * 0.4) * 0.03, 0);
-      phoenix.root.rotation.set(0.52 + scroll * 0.04, Math.PI + 0.38, 0.04);
-      phoenix.leftWing.rotation.z = restZ(phoenix.leftWing) - cycle.dihedral;
-      phoenix.rightWing.rotation.z = restZ(phoenix.rightWing) + cycle.dihedral;
-      phoenix.leftWing.rotation.y = restY(phoenix.leftWing) - cycle.sweep;
-      phoenix.rightWing.rotation.y = restY(phoenix.rightWing) + cycle.sweep;
-      phoenix.leftWing.rotation.x = restX(phoenix.leftWing) + cycle.fold;
-      phoenix.rightWing.rotation.x = restX(phoenix.rightWing) + cycle.fold;
-      phoenix.tail.rotation.x = restX(phoenix.tail) + Math.sin(elapsed * 0.4 - 0.5) * 0.04;
-      camera.position.set(-0.15, 0.35, 5.4);
-      AIM.set(0.04, 0.08, -0.08);
-      keepInFrame(camera, phoenix.root, camera.position, AIM, true);
-      camera.lookAt(AIM);
-      rim.position.copy(phoenix.root.position);
-    } else {
-      sampleShot(FLIGHT, scroll, phoenixPos);
-      const bob = Math.sin(elapsed * 0.48) * 0.045;
-      phoenix.root.position.set(phoenixPos.x, phoenixPos.y + bob, phoenixPos.z);
-      const bank = Math.max(-0.14, Math.min(0.14, scrollVel * 0.035 + dampX * 0.05));
-      phoenix.root.rotation.set(0.18 + breathe, Math.PI + 0.82 + scroll * 0.1, bank);
-      phoenix.body.rotation.x = restX(phoenix.body) - 0.04;
-      phoenix.tail.rotation.x = restX(phoenix.tail) + Math.sin(elapsed * 0.42 - 0.55) * 0.045;
-      phoenix.leftWing.rotation.z = restZ(phoenix.leftWing) - cycle.dihedral;
-      phoenix.rightWing.rotation.z = restZ(phoenix.rightWing) + cycle.dihedral;
-      phoenix.leftWing.rotation.y = restY(phoenix.leftWing) - cycle.sweep;
-      phoenix.rightWing.rotation.y = restY(phoenix.rightWing) + cycle.sweep;
-      phoenix.leftWing.rotation.x = restX(phoenix.leftWing) + cycle.fold * 0.6;
-      phoenix.rightWing.rotation.x = restX(phoenix.rightWing) + cycle.fold * 0.6;
-
-      for (let i = 0; i < phoenix.feathers.length; i += 1) {
-        const feather = phoenix.feathers[i];
-        if (!feather || feather === phoenix.detached) continue;
-        const rest = typeof feather.userData.restX === 'number' ? feather.userData.restX : feather.rotation.x;
-        feather.rotation.x = rest + Math.sin(elapsed * 0.42 - i * 0.07) * 0.02;
-      }
-
-      if (!silhouette) {
-        const featherU = smooth((scroll - 0.45) / 0.28);
-        if (featherU > 0 && !featherReleased) {
-          phoenix.detached.updateWorldMatrix(true, false);
-          phoenix.detached.getWorldPosition(featherOrigin);
-          scene.attach(phoenix.detached);
-          featherReleased = true;
-        }
-        if (featherReleased) {
-          const u = Math.min(1, Math.max(0, featherU));
-          const sCurve = Math.sin(u * Math.PI * 2) * 0.62;
-          const fall = u * u * 1.85;
-          const slow = 1 - u ** 1.6;
-          featherWorld.set(
-            featherOrigin.x + sCurve,
-            featherOrigin.y - fall + Math.sin(u * Math.PI) * 0.32,
-            featherOrigin.z + (1 - Math.cos(u * Math.PI)) * 0.42,
-          );
-          phoenix.detached.position.lerp(featherWorld, 0.1);
-          const restY = typeof phoenix.detached.userData.restY === 'number' ? phoenix.detached.userData.restY : 0.55;
-          phoenix.detached.rotation.y = restY + u * Math.PI * 2;
-          phoenix.detached.rotation.z = Math.sin(u * Math.PI * 2.1) * 0.28 * slow;
-          phoenix.detached.rotation.x = 0.18 + u * 0.5 + Math.sin(elapsed * 0.4) * 0.025;
-        }
-      }
-
-      sampleShot(CAMERA, scroll, camOff);
-      sampleShot(LOOK, scroll, lookOff);
-      if (aspect < 0.86) {
-        camOff.x *= 0.42;
-        camOff.z *= 1.18;
-        if (camOff.y < -0.55) camOff.y = -0.55;
-        camOff.y += 0.2;
-      }
-      camLook.copy(phoenix.root.position).add(lookOff);
-      TMP.copy(phoenix.root.position).add(camOff);
-
-      if (!silhouette && scroll > 0.45 && scroll < 0.78 && featherReleased) {
-        const mix = smooth((scroll - 0.45) / 0.1);
-        const hold = scroll < 0.66 ? mix : mix * (1 - smooth((scroll - 0.66) / 0.12));
-        camLook.lerp(phoenix.detached.position, hold * 0.62);
-        TMP.lerp(
-          TMP_B.set(
-            phoenix.detached.position.x + 1.05,
-            phoenix.detached.position.y + 0.38,
-            phoenix.detached.position.z + 1.85,
-          ),
-          hold * 0.55,
-        );
-      }
-
-      TMP.x += dampX * 0.18;
-      TMP.y += dampY * 0.06 + Math.sin(elapsed * 0.1) * 0.016;
-      keepInFrame(camera, phoenix.root, TMP, camLook, false);
-      camera.position.lerp(TMP, 1 - Math.exp(-3.2 * delta));
-      AIM.lerp(camLook, 0.16);
-      PREV_Q.copy(camera.quaternion);
-      camera.up.set(0, 1, 0);
-      camera.lookAt(AIM);
-      NEXT_Q.copy(camera.quaternion);
-      camera.quaternion.copy(PREV_Q).slerp(NEXT_Q, 0.16);
-      rim.position.copy(phoenix.root.position);
-      rim.position.y += 0.42;
-      rim.position.z -= 0.5;
-      key.intensity = silhouette ? 0 : 1.48 + Math.min(0.08, Math.abs(scrollVel) * 0.02);
-
-      if (foreground && background && midground) {
-        foreground.position.x = -camOff.x * 0.16;
-        foreground.position.y = -camOff.y * 0.06;
-        background.position.x = -camOff.x * 0.04;
-        midground.position.x = -camOff.x * 0.07;
-      }
+    if (!silhouette) {
+      renderer.toneMappingExposure +=
+        (targetExposure - renderer.toneMappingExposure) * (1 - Math.exp(-2.4 * settle));
     }
 
-    renderer.render(scene, camera);
+    dampX += (pointerX - dampX) * (1 - Math.exp(-2.2 * settle));
+    dampY += (pointerY - dampY) * (1 - Math.exp(-2.2 * settle));
+
+    scrollRaw = fixedScroll ?? readScrollProgress(node);
+    const forced = (window as Window & { __PHOENIX_TIME__?: number }).__PHOENIX_TIME__;
+    const time =
+      typeof forced === 'number'
+        ? forced
+        : (fixedScroll ?? smoothDamp(scrollState, scrollRaw, portrait ? 0.42 : 0.55, settle));
+    const speed = Math.min(1, Math.abs(scrollState.velocity));
+
+    sampleFlight(time, flightPos);
+    sampleFlight(Math.min(1, time + 0.012), flightAhead);
+
+    if (silhouette) {
+      rig.root.position.set(0, 0, 0);
+      rig.root.rotation.set(0, portrait ? Math.PI * 0.78 : Math.PI * 0.62, 0);
+      rig.root.updateWorldMatrix(true, true);
+      bounds.setFromObject(rig.root);
+      bounds.getBoundingSphere(boundsSphere);
+      const r = boundsSphere.radius * 0.94;
+      const dist = fitDistance(r, r, portrait ? 0.58 : 0.62, 0.88, camera.fov, aspect);
+      camera.position.copy(boundsSphere.center).add(tmp.set(portrait ? 0.5 : 0.9, 0.22, 1).normalize().multiplyScalar(dist));
+      camera.up.set(0, 1, 0);
+      camera.lookAt(boundsSphere.center);
+      renderer.render(scene, camera);
+      return;
+    }
+
+    heading.copy(flightAhead).sub(flightPos);
+    if (heading.lengthSq() < 1e-6) heading.set(0, 0, -1);
+    heading.normalize();
+    const bob = Math.sin(elapsed * 0.5) * 0.36;
+    rig.root.position.copy(flightPos);
+    rig.root.position.y += bob;
+    tmp.copy(rig.root.position).sub(heading);
+    rig.root.lookAt(tmp);
+    const bank = flightBank(time) - heading.x * 0.35 + Math.sin(elapsed * 0.31) * 0.04;
+    rig.root.rotateZ(bank);
+    poseWings(rig, elapsed, bank);
+    rig.root.updateWorldMatrix(true, false);
+
+    const featherT = smoothstep(BEATS.feather, 0.7, time) * 0.74 + smoothstep(0.7, 1, time) * 0.26;
+    if (featherT > 0 && !featherDetached) {
+      rig.heroFeather.updateWorldMatrix(true, false);
+      sampleFlight(BEATS.feather, featherOrigin);
+      featherOrigin.add(featherLocal);
+      scene.attach(rig.heroFeather);
+      featherScale.copy(rig.heroFeather.scale);
+      featherDetached = true;
+    }
+    if (featherDetached) {
+      const u = featherT;
+      const swing = Math.sin(u * Math.PI * 2.1) * 10 * (1 - u * 0.4);
+      const drift = (1 - Math.cos(u * Math.PI * 1.35)) * 13;
+      featherWorld.set(
+        featherOrigin.x + swing,
+        featherOrigin.y - u * u * 58 + Math.sin(u * Math.PI) * 6,
+        featherOrigin.z + drift,
+      );
+      rig.heroFeather.position.lerp(featherWorld, typeof forced === 'number' ? 1 : 1 - Math.exp(-3.4 * settle));
+      featherPos.copy(rig.heroFeather.position);
+      rig.heroFeather.rotation.set(
+        0.5 + Math.sin(elapsed * 0.9 + u * 6.0) * 0.24,
+        u * Math.PI * 8,
+        Math.sin(u * Math.PI * 5.2) * 0.62 * (1 - u * 0.4),
+      );
+      featherGrow = 1 + smoothstep(0, 0.12, u) * 2;
+      rig.heroFeather.scale.copy(featherScale).multiplyScalar(featherGrow);
+      rig.heroFeather.updateWorldMatrix(false, false);
+    }
+
+    const orbit = orbitAngle(time);
+    frameSubject(aspect, time, orbit, rig);
+
+    const overview = (window as Window & { __PHOENIX_OVERVIEW__?: number }).__PHOENIX_OVERVIEW__;
+    if (typeof overview === 'number') {
+      desired.set(subject.x, subject.y + overview * 0.22, subject.z + overview);
+      shot.fov = 60;
+      shot.roll = 0;
+    }
+
+    if (camera.fov !== shot.fov) {
+      camera.fov = shot.fov;
+      camera.updateProjectionMatrix();
+    }
+
+    if (still || frame < 3 || typeof forced === 'number') {
+      camera.position.copy(desired);
+    } else {
+      camera.position.lerp(desired, 1 - Math.exp(-4.2 * settle));
+    }
+    prevQuat.copy(camera.quaternion);
+    camera.up.set(Math.sin(shot.roll), Math.cos(shot.roll), 0);
+    camera.lookAt(lookTarget);
+    nextQuat.copy(camera.quaternion);
+    camera.quaternion
+      .copy(prevQuat)
+      .slerp(nextQuat, still || typeof forced === 'number' ? 1 : 1 - Math.exp(-6.5 * settle));
+
+    const lit = featherDetached ? featherFavour(time) : 0;
+    tmp.copy(rig.root.position).lerp(featherPos, lit);
+    rim.target.position.copy(tmp);
+    rim.target.updateMatrixWorld();
+    tmp.sub(camera.position).normalize();
+    rim.position.copy(rim.target.position).addScaledVector(tmp, 24);
+    rim.position.y += 8;
+    rim.intensity = 1.8 + speed * 0.6 + smoothstep(0.82, 1, time) * 1.6;
+    key.intensity = 1.9 + smoothstep(0.68, 1, time) * 1.1;
+
+    if (backLight) {
+      tmp.copy(rig.root.position).sub(camera.position).normalize();
+      backLight.mesh.position.copy(rig.root.position).addScaledVector(tmp, birdRadius * 4.5);
+      backLight.mesh.quaternion.copy(camera.quaternion);
+      const spread = birdRadius * (9 + smoothstep(0.6, 1, time) * 5);
+      backLight.mesh.scale.set(spread, spread, 1);
+      backLight.setIntensity(0.075 + smoothstep(0.1, 0.45, time) * 0.05 + smoothstep(0.7, 1, time) * 0.06);
+    }
+
+    if (world) {
+      world.update(elapsed, camera.position);
+      world.setGlow(smoothstep(0.58, 1, time));
+      world.near.position.x = -dampX * 1.4;
+      world.mid.position.x = -dampX * 0.5;
+      world.beacon.scale.setScalar(16 + smoothstep(0.6, 1, time) * 22);
+    }
+
+    crystal.update(elapsed);
+
+    if (cubeCamera && cubeTarget && (!envReady || still || frame % (compact ? 90 : 14) === 1)) {
+      rig.root.visible = false;
+      rig.heroFeather.visible = false;
+      cubeCamera.position.copy(rig.root.position);
+      cubeCamera.update(renderer, scene);
+      rig.root.visible = true;
+      rig.heroFeather.visible = true;
+      crystal.setEnv(cubeTarget.texture);
+      envReady = true;
+    }
+
+    if (post) post.setBloom((portrait ? 0.42 : 0.5) + smoothstep(0.72, 1, time) * 0.3);
+    measureFrame(time);
+    if (post) post.render(dt);
+    else renderer.render(scene, camera);
+
+    if (still) {
+      window.cancelAnimationFrame(raf);
+      raf = 0;
+    }
   }
 
   raf = window.requestAnimationFrame(tick);
 
   return () => {
-    window.cancelAnimationFrame(raf);
+    disposed = true;
+    if (raf) window.cancelAnimationFrame(raf);
     node.removeEventListener('pointermove', onPointer);
     if (silhouette) {
       delete document.documentElement.dataset.phoenixSilhouette;
       node.classList.remove(styles.silhouette);
     }
-    phoenix.geometries.forEach((geo) => geo.dispose());
-    phoenix.materials.forEach((mat) => mat.dispose());
-    hall.traverse((obj) => {
-      const mesh = obj as Mesh;
-      if (!mesh.isMesh) return;
-      mesh.geometry.dispose();
-      const mat = mesh.material;
-      if (Array.isArray(mat)) mat.forEach((item) => item.dispose());
-      else mat.dispose();
-    });
+    post?.dispose();
+    rig?.dispose();
     gl.dispose();
-  };
-}
-
-function createHall(compact: boolean): Group {
-  const hall = new Group();
-  const background = new Group();
-  const midground = new Group();
-  const foreground = new Group();
-  hall.add(background, midground, foreground);
-  hall.userData.background = background;
-  hall.userData.midground = midground;
-  hall.userData.foreground = foreground;
-
-  const groundGeo = new PlaneGeometry(48, 48);
-  const groundMat = new MeshStandardMaterial({
-    color: 0x151311,
-    roughness: 0.22,
-    metalness: 0.58,
-    envMapIntensity: 0.85,
-  });
-  const ground = new Mesh(groundGeo, groundMat);
-  ground.rotation.x = -Math.PI / 2;
-  ground.position.y = -3.6;
-  background.add(ground);
-
-  const stoneMat = new MeshStandardMaterial({
-    color: 0x2a2520,
-    roughness: 0.82,
-    metalness: 0.05,
-    envMapIntensity: 0.28,
-  });
-  const glassArch = createGlassMaterial({
-    tint: 0x3a3530,
-    rim: 0xe6cfa5,
-    absorb: 0x0c0a0c,
-    opacity: compact ? 0.1 : 0.13,
-    iri: 0.03,
-    gain: 0.78,
-  });
-
-  const wallGeo = new BoxGeometry(2.2, 18, 0.8);
-  const wallPlaces = [
-    [-11.5, 4.2, -14, 0.18],
-    [12.4, 3.6, -16, -0.16],
-    [-7.2, 5.1, -22, 0.08],
-    [8.4, 4.8, -24, -0.1],
-    [-1.2, 6.4, -30, 0.02],
-  ] as const;
-  for (const [x, y, z, rot] of wallPlaces) {
-    const wall = new Mesh(wallGeo, stoneMat);
-    wall.position.set(x, y, z);
-    wall.rotation.y = rot;
-    background.add(wall);
-  }
-
-  const naveGeo = new BoxGeometry(28, 0.7, 2.4);
-  const lintel = new Mesh(naveGeo, stoneMat);
-  lintel.position.set(0.4, 9.4, -20);
-  background.add(lintel);
-
-  const finGeo = new BoxGeometry(0.18, 16, 4.2);
-  const finPlaces = [
-    [-7.4, 3.2, -8, 0.42],
-    [8.6, 2.4, -10, -0.36],
-    [2.1, 4.2, -14, 0.08],
-  ] as const;
-  for (const [x, y, z, rot] of finPlaces) {
-    const fin = new Mesh(finGeo, glassArch);
-    fin.position.set(x, y, z);
-    fin.rotation.y = rot;
-    midground.add(fin);
-  }
-
-  const slitGeo = new BoxGeometry(0.14, 13, 0.14);
-  const slitMat = new MeshBasicMaterial({
-    color: 0xc58a4b,
-    transparent: true,
-    opacity: 0.42,
-    depthWrite: false,
-  });
-  const slits = [
-    [-6.8, 3.2, -13],
-    [7.6, 2.6, -16],
-    [0.2, 4.4, -20],
-    [-3.2, 5.2, -26],
-  ] as const;
-  for (const [x, y, z] of slits) {
-    const slit = new Mesh(slitGeo, slitMat);
-    slit.position.set(x, y, z);
-    background.add(slit);
-  }
-
-  const hazeGeo = new PlaneGeometry(6.5, 16);
-  const hazeMat = new MeshBasicMaterial({
-    color: 0x8299a0,
-    transparent: true,
-    opacity: compact ? 0.03 : 0.045,
-    depthWrite: false,
-    fog: false,
-  });
-  const hazeA = new Mesh(hazeGeo, hazeMat);
-  hazeA.position.set(-3.2, 2.8, -6.5);
-  hazeA.rotation.y = 0.2;
-  const hazeB = hazeA.clone();
-  hazeB.position.set(4.4, 3.4, -11);
-  hazeB.rotation.y = -0.16;
-  midground.add(hazeA, hazeB);
-
-  const bladeGeo = new BoxGeometry(0.7, 9.5, 3.2);
-  const bladeA = new Mesh(bladeGeo, stoneMat);
-  bladeA.position.set(-3.8, 0.4, 3.6);
-  bladeA.rotation.y = 0.62;
-  const bladeB = new Mesh(bladeGeo, glassArch);
-  bladeB.position.set(4.8, -0.2, 2.8);
-  bladeB.rotation.y = -0.48;
-  foreground.add(bladeA, bladeB);
-
-  return hall;
-}
-
-function createPhoenixEnv(renderer: WebGLRenderer): { texture: Texture; dispose: () => void } {
-  const envScene = new Scene();
-  envScene.background = new Color(0x151311);
-  const card = new PlaneGeometry(16, 16);
-  const slit = new PlaneGeometry(1.4, 20);
-  const sun = new Mesh(card, new MeshBasicMaterial({ color: 0xc58a4b }));
-  sun.position.set(-2.6, 9.4, 4.8);
-  sun.rotation.x = Math.PI / 2;
-  const warm = new Mesh(card, new MeshBasicMaterial({ color: 0xe6cfa5 }));
-  warm.position.set(-7.6, 3.0, 2.0);
-  warm.rotation.y = Math.PI / 2;
-  const fill = new Mesh(card, new MeshBasicMaterial({ color: 0x8299a0 }));
-  fill.position.set(7.8, 1.2, 2.2);
-  fill.rotation.y = -Math.PI / 2;
-  const ground = new Mesh(card, new MeshBasicMaterial({ color: 0x2a2520 }));
-  ground.position.set(0, -5.8, 0);
-  ground.rotation.x = -Math.PI / 2;
-  const beam = new Mesh(slit, new MeshBasicMaterial({ color: 0xe6cfa5 }));
-  beam.position.set(0.5, 3.0, 7.6);
-  const cool = new Mesh(slit, new MeshBasicMaterial({ color: 0x8299a0 }));
-  cool.position.set(-4.2, 2.4, 6.8);
-  envScene.add(sun, warm, fill, ground, beam, cool);
-  const pmrem = new PMREMGenerator(renderer);
-  const target: WebGLRenderTarget = pmrem.fromScene(envScene, 0.04);
-  card.dispose();
-  slit.dispose();
-  sun.material.dispose();
-  warm.material.dispose();
-  fill.material.dispose();
-  ground.material.dispose();
-  beam.material.dispose();
-  cool.material.dispose();
-  pmrem.dispose();
-  return {
-    texture: target.texture,
-    dispose() {
-      target.dispose();
-    },
   };
 }
