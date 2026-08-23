@@ -751,7 +751,7 @@ export function createCinematicWorld(quality: WorldQuality): CinematicWorld {
         { x: -2, y: 14, z: -150, w: 20, h: 36, depth: 18, into: -1 as const, mullions: 3 },
       ]
     : [
-        { x: -2, y: 12, z: -90, w: 34, h: 48, depth: 20, into: 1 as const, mullions: 5 },
+        { x: -11, y: 16, z: -88, w: 20, h: 46, depth: 18, into: 1 as const, mullions: 4 },
         { x: -5, y: 14, z: -202, w: 30, h: 44, depth: 22, into: -1 as const, mullions: 4 },
         { x: 0, y: 16, z: -300, w: 24, h: 42, depth: 20, into: -1 as const, mullions: 3 },
       ];
