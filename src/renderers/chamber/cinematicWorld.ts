@@ -564,9 +564,8 @@ export function createCinematicWorld(quality: WorldQuality): CinematicWorld {
       color: new Color(0xd4b07a).multiplyScalar(0.72),
       toneMapped: true,
       side: DoubleSide,
-      depthWrite: false,
-      transparent: true,
-      opacity: 0.92,
+      depthWrite: true,
+      transparent: false,
     }),
   );
   const apertureCool = own(
@@ -574,9 +573,8 @@ export function createCinematicWorld(quality: WorldQuality): CinematicWorld {
       color: new Color(0x8a9aa4).multiplyScalar(0.55),
       toneMapped: true,
       side: DoubleSide,
-      depthWrite: false,
-      transparent: true,
-      opacity: 0.7,
+      depthWrite: true,
+      transparent: false,
     }),
   );
 
@@ -726,19 +724,19 @@ export function createCinematicWorld(quality: WorldQuality): CinematicWorld {
       ];
   for (const nave of naves) {
     const pane = place(mid, sheet, nave.cool ? apertureCool : aperture, nave.x, nave.y, nave.z, nave.w, nave.h, 1);
-    pane.renderOrder = 1;
+    pane.renderOrder = 0;
     const halo = place(
       mid,
       sheet,
       nave.cool ? seamCool : seamWarm,
       nave.x,
       nave.y,
-      nave.z + 0.6,
+      nave.z - 0.8,
       nave.w * 1.12,
       nave.h * 1.08,
       1,
     );
-    halo.renderOrder = 2;
+    halo.renderOrder = 0;
   }
 
   place(near, block, nearDeep, -36, -8, 6, 18, 52, 14, 0.18);
