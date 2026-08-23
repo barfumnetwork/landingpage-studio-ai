@@ -109,7 +109,7 @@ export function startPhoenixWorld(
   renderer.toneMappingExposure = silhouette || still ? targetExposure : 0;
   renderer.transmissionResolutionScale = compact ? 0.45 : portrait ? 0.6 : 0.75;
 
-  const hazeDensity = compact ? 0.0045 : portrait ? 0.002 : 0.0016;
+  const hazeDensity = compact ? 0.004 : portrait ? 0.0016 : 0.0012;
 
   const scene = new Scene();
   if (silhouette) {
