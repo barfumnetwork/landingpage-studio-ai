@@ -92,9 +92,9 @@ void main() {
   split.g = textureCube(uEnv, refract(-v, n, 1.0 / uIor)).g;
   split.b = textureCube(uEnv, refract(-v, n, 1.0 / (uIor + uDispersion))).b;
 
-  vec3 glow = uRim * pow(fres, 1.6) * 0.18 * uRimGain;
-  glow += split * grazing * 0.28;
-  glow += uSheen * pow(grazing, 3.4) * 0.06;
+  vec3 glow = uRim * pow(fres, 1.35) * 0.28 * uRimGain;
+  glow += split * grazing * 0.38;
+  glow += uSheen * pow(grazing, 3.0) * 0.08;
 
   float sKey = specular(n, v, uKey, 90.0) * 0.06 + specular(n, v, uKey, 18.0) * 0.03;
   float sFill = specular(n, v, uFill, 48.0);
@@ -130,19 +130,19 @@ export function createCrystalMaterials(look: CrystalLook = {}): CrystalMaterials
   const rim = look.rim ?? 0xe6cfa5;
 
   const body = new MeshPhysicalMaterial({
-    color: 0xb8c0c8,
+    color: 0xe4eaf0,
     metalness: 0,
-    roughness: look.roughness ?? 0.32,
+    roughness: look.roughness ?? 0.16,
     transmission: 1,
-    thickness: look.thickness ?? 0.95,
-    ior: look.ior ?? 1.52,
-    attenuationColor: new Color(look.attenuation ?? 0x1c2228),
-    attenuationDistance: look.attenuationDistance ?? 5.2,
+    thickness: look.thickness ?? 0.38,
+    ior: look.ior ?? 1.48,
+    attenuationColor: new Color(look.attenuation ?? 0x5c6872),
+    attenuationDistance: look.attenuationDistance ?? 16,
     specularColor: new Color(0xe8dcc4),
-    specularIntensity: 0.07,
-    clearcoat: 0.03,
-    clearcoatRoughness: 0.55,
-    envMapIntensity: look.envIntensity ?? 0.72,
+    specularIntensity: 0.1,
+    clearcoat: 0.04,
+    clearcoatRoughness: 0.48,
+    envMapIntensity: look.envIntensity ?? 0.82,
     side: FrontSide,
     transparent: false,
   });
@@ -188,8 +188,8 @@ export function createCrystalMaterials(look: CrystalLook = {}): CrystalMaterials
     setMatte(on) {
       uniforms.uMatte.value = on ? 1 : 0;
       body.transmission = on ? 0 : 1;
-      body.color.setHex(on ? 0xf4f4f4 : 0xb8c0c8);
-      body.roughness = on ? 1 : (look.roughness ?? 0.32);
+      body.color.setHex(on ? 0xf4f4f4 : 0xe4eaf0);
+      body.roughness = on ? 1 : (look.roughness ?? 0.16);
       body.clearcoat = on ? 0 : 0.03;
       body.needsUpdate = true;
     },

@@ -7,7 +7,7 @@ import {
   Fog,
   FogExp2,
   HemisphereLight,
-  type Object3D,
+    type Object3D,
   PerspectiveCamera,
   Quaternion,
   Scene,
@@ -44,8 +44,8 @@ import styles from './ChamberVoid.module.css';
  * Haze brighter than the stone: aerial perspective. Distance goes lighter,
  * so the nave reads as layers instead of a dark room of grey boxes.
  */
-const FOG_COLOR = 0x5c6673;
-const BG_COLOR = 0x0a0c11;
+const FOG_COLOR = 0x6a7380;
+const BG_COLOR = 0x12151b;
 
 function readSilhouetteFlag(): boolean {
   if (typeof window === 'undefined') return false;
@@ -103,11 +103,11 @@ export function startPhoenixWorld(
   if (!runtime) return undefined;
   const gl = runtime;
   const { renderer } = gl;
-  const targetExposure = silhouette ? 1 : compact ? 1.2 : 1.15;
+  const targetExposure = silhouette ? 1 : compact ? 1.18 : 1.22;
   renderer.toneMappingExposure = silhouette || still ? targetExposure : 0;
-  renderer.transmissionResolutionScale = compact ? 0.35 : portrait ? 0.4 : 0.5;
+  renderer.transmissionResolutionScale = compact ? 0.4 : portrait ? 0.5 : 0.65;
 
-  const hazeDensity = compact ? 0.008 : portrait ? 0.005 : 0.0044;
+  const hazeDensity = compact ? 0.006 : portrait ? 0.0032 : 0.0026;
 
   const scene = new Scene();
   if (silhouette) {
@@ -133,6 +133,7 @@ export function startPhoenixWorld(
   const rim = new DirectionalLight(0xd8c49a, silhouette ? 0 : 0.18);
   rim.position.set(22, 18, -16);
   scene.add(key, fill, bounce, back, hemi, ambient, rim);
+  scene.add(key.target, fill.target, bounce.target, back.target, rim.target);
 
   const env = silhouette ? null : createChamberEnvironment(renderer);
   if (env) {
@@ -161,16 +162,16 @@ export function startPhoenixWorld(
 
   const crystal = createCrystalMaterials({
     rim: 0xd8c49a,
-    attenuation: 0x1c2228,
+    attenuation: 0x5c6872,
     sheen: 0x7d8d94,
-    ior: 1.52,
-    dispersion: 0.018,
-    attenuationDistance: 5.2,
-    thickness: 0.95,
-    roughness: 0.32,
-    envIntensity: compact ? 0.58 : 0.72,
-    rimGain: compact ? 0.32 : 0.42,
-    specGain: compact ? 0.12 : 0.16,
+    ior: 1.48,
+    dispersion: 0.016,
+    attenuationDistance: 16,
+    thickness: 0.38,
+    roughness: 0.16,
+    envIntensity: compact ? 0.85 : 1.05,
+    rimGain: compact ? 0.4 : 0.52,
+    specGain: compact ? 0.14 : 0.18,
   });
   crystal.setMatte(silhouette);
   if (!silhouette) crystal.setFog(new Color(FOG_COLOR), hazeDensity);
@@ -382,9 +383,9 @@ export function startPhoenixWorld(
       post = createPostChain(renderer, scene, camera, {
         width,
         height,
-        bloom: portrait ? 0.26 : 0.3,
-        grain: portrait ? 0.018 : 0.022,
-        vignette: portrait ? 0.3 : 0.38,
+        bloom: portrait ? 0.22 : 0.24,
+        grain: portrait ? 0.012 : 0.016,
+        vignette: portrait ? 0.26 : 0.32,
         samples: portrait ? 2 : 4,
       });
       return;
@@ -447,14 +448,14 @@ export function startPhoenixWorld(
 
     const favour = featherDetached ? featherFavour(time) : 0;
     if (favour > 0.01) {
-      subject.lerp(featherPos, favour);
+      subject.lerp(featherPos, favour * 0.42);
       loadFeatherHull(rigRef);
-      const need = fitCorners(featherHull, rigRef.heroFeather, featherPos, widthCap, heightCap, vTan, hTan);
+      const need = fitCorners(featherHull, rigRef.heroFeather, featherPos, widthCap, heightCap * 0.72, vTan, hTan);
       const along = towards.copy(featherPos).sub(subject).dot(viewFwd);
-      dist += (need + along - dist) * favour;
+      dist += (need + along - dist) * favour * 0.4;
     }
 
-    dist = Math.min(Math.max(dist, 14), Math.max(birdRadius * 7.4, 30));
+    dist = Math.min(Math.max(dist, 16), Math.max(birdRadius * 8.5, 34));
     desired.copy(viewFwd).multiplyScalar(dist).add(subject);
     desired.x += dampX * birdRadius * 0.12;
     desired.y += dampY * birdRadius * 0.08;
@@ -610,6 +611,18 @@ export function startPhoenixWorld(
     tmp.copy(rim.target.position).sub(camera.position).normalize();
     rim.position.copy(rim.target.position).addScaledVector(tmp, -18);
     rim.position.y += 14;
+    key.position.copy(subject).add(tmp.set(-22, 28, -16));
+    key.target.position.copy(subject);
+    key.target.updateMatrixWorld();
+    fill.position.copy(subject).add(tmp.set(26, 6, 10));
+    fill.target.position.copy(subject);
+    fill.target.updateMatrixWorld();
+    bounce.position.copy(subject).add(tmp.set(2, -18, 4));
+    bounce.target.position.copy(subject);
+    bounce.target.updateMatrixWorld();
+    back.position.copy(subject).add(tmp.set(12, 14, 22));
+    back.target.position.copy(subject);
+    back.target.updateMatrixWorld();
     key.intensity = cine.keyIntensity;
     fill.intensity = cine.fillIntensity;
     bounce.intensity = cine.bounceIntensity;
@@ -629,7 +642,7 @@ export function startPhoenixWorld(
       backLight.mesh.quaternion.copy(camera.quaternion);
       const spread = birdRadius * (8 + cine.worldGlow * 4);
       backLight.mesh.scale.set(spread, spread, 1);
-      backLight.setIntensity(0.03 + cine.worldGlow * 0.05);
+      backLight.setIntensity(0.04 + cine.worldGlow * 0.06);
     }
 
     if (world) {

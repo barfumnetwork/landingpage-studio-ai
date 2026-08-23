@@ -51,8 +51,8 @@ export interface CinematicWorld {
 }
 
 const CHARCOAL = 0x100e0c;
-const STONE = 0x3b3e45;
-const DEEP_STONE = 0x22252b;
+const STONE = 0x4a4f57;
+const DEEP_STONE = 0x2c3036;
 const CHAMPAGNE = 0xe6cfa5;
 const COOL = 0x8299a0;
 const HAZE = 0x5c6673;
@@ -271,7 +271,7 @@ function skyDome(): { mesh: Mesh; geometry: BufferGeometry; material: ShaderMate
       uTop: { value: new Color(0x1a1f28) },
       uHorizon: { value: new Color(HAZE) },
       uGlow: { value: new Color(0xd8bb88) },
-      uGlowGain: { value: 0.3 },
+      uGlowGain: { value: 0.18 },
     },
     vertexShader: /* glsl */ `
       varying vec3 vDir;
@@ -492,7 +492,7 @@ export function createCinematicWorld(quality: WorldQuality): CinematicWorld {
   );
   const polished = own(
     weatherStone(
-      new MeshStandardMaterial({ color: 0x1b1d22, roughness: 0.52, metalness: 0.08, envMapIntensity: 0.35 }),
+      new MeshStandardMaterial({ color: 0x2a2e34, roughness: 0.58, metalness: 0.06, envMapIntensity: 0.28 }),
       FLOOR_Y,
       undefined,
       22,
