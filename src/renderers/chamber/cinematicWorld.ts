@@ -561,7 +561,7 @@ export function createCinematicWorld(quality: WorldQuality): CinematicWorld {
   const windowMat = lit('window', softEmitter(0xd4b07a, 0.62, 1.4));
   const aperture = own(
     new MeshBasicMaterial({
-      color: new Color(0xe0b87a).multiplyScalar(0.95),
+      color: new Color(0xc4a06a).multiplyScalar(0.55),
       toneMapped: true,
       side: DoubleSide,
       depthWrite: false,
@@ -714,14 +714,14 @@ export function createCinematicWorld(quality: WorldQuality): CinematicWorld {
 
   const naves: Array<{ x: number; y: number; z: number; w: number; h: number; cool?: boolean }> = compact
     ? [
-        { x: 0, y: 16, z: -70, w: 18, h: 40 },
-        { x: -4, y: 14, z: -148, w: 16, h: 36 },
+        { x: -12, y: 16, z: -70, w: 10, h: 36 },
+        { x: 11, y: 14, z: -148, w: 9, h: 32 },
       ]
     : [
-        { x: 1, y: 16, z: -78, w: 26, h: 56 },
-        { x: -7, y: 18, z: -168, w: 20, h: 48 },
-        { x: 3, y: 20, z: -228, w: 28, h: 62 },
-        { x: -2, y: 22, z: -272, w: 22, h: 52 },
+        { x: -13, y: 16, z: -78, w: 12, h: 46 },
+        { x: 12, y: 18, z: -168, w: 11, h: 40 },
+        { x: -15, y: 20, z: -228, w: 13, h: 50 },
+        { x: 13, y: 22, z: -272, w: 11, h: 42 },
       ];
   for (const nave of naves) {
     const pane = place(mid, sheet, nave.cool ? apertureCool : aperture, nave.x, nave.y, nave.z, nave.w, nave.h, 1);

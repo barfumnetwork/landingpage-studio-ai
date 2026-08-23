@@ -182,7 +182,7 @@ export function startPhoenixWorld(
     attenuationDistance: 6.5,
     thickness: 0.28,
     roughness: 0.1,
-    envIntensity: compact ? 0.78 : 0.92,
+    envIntensity: compact ? 0.58 : 0.68,
     rimGain: compact ? 0.22 : 0.28,
     specGain: compact ? 0.06 : 0.08,
   });

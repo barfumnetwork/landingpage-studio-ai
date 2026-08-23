@@ -86,28 +86,32 @@ void main() {
   vec3 refl = textureCube(uEnv, reflect(-v, n)).rgb;
 
   vec2 uv = gl_FragCoord.xy / max(uRes, vec2(1.0));
-  float bend = (0.045 + grazing * 0.08) * (1.35 + (1.0 - facing));
+  float bend = (0.016 + grazing * 0.028) * (1.15 + (1.0 - facing) * 0.4);
   vec2 offset = n.xy * bend;
   vec3 screen;
-  screen.r = texture2D(uScene, clamp(uv + offset * 1.18, 0.0, 1.0)).r;
+  screen.r = texture2D(uScene, clamp(uv + offset * 1.06, 0.0, 1.0)).r;
   screen.g = texture2D(uScene, clamp(uv + offset, 0.0, 1.0)).g;
-  screen.b = texture2D(uScene, clamp(uv + offset * 0.84, 0.0, 1.0)).b;
+  screen.b = texture2D(uScene, clamp(uv + offset * 0.95, 0.0, 1.0)).b;
   vec3 split = mix(cubeRefr, screen, uHasScene);
 
-  float core = exp(-10.0 * (vLocal.x * vLocal.x + vLocal.z * vLocal.z * 0.4));
-  float wing = smoothstep(0.14, 0.46, abs(vLocal.x));
-  float sheet = max(wing, 1.0 - core);
-  float path = mix(uThickness * 0.05, uThickness * 2.8, core * facing);
-  vec3 beer = exp(-uAbsorb * (path * uAtten * 2.8));
-  vec3 transmit = split * beer;
-  vec3 interior = uAbsorb * (0.05 + core * facing * 0.2);
+  float core = exp(-12.0 * (vLocal.x * vLocal.x + vLocal.z * vLocal.z * 0.35));
+  float wing = smoothstep(0.16, 0.5, abs(vLocal.x));
+  float sheet = max(wing, pow(1.0 - core, 1.4));
+  float path = mix(uThickness * 0.04, uThickness * 3.4, core * facing);
+  vec3 beer = exp(-uAbsorb * (path * uAtten * 3.6));
+  float luma = dot(split, vec3(0.3, 0.5, 0.2));
+  float window = smoothstep(0.22, 0.62, luma);
+  vec3 smoked = split * beer * vec3(0.2, 0.22, 0.26);
+  vec3 transmit = mix(smoked, split * beer * vec3(0.38, 0.34, 0.28), window);
+  vec3 interior = uAbsorb * (0.035 + core * facing * 0.16);
 
-  float glass = mix(0.86, 0.16, core * facing);
-  glass = mix(glass, 0.9, sheet * (0.55 + grazing * 0.45));
-  vec3 color = mix(interior, transmit * uEnvGain, clamp(glass, 0.12, 0.94));
-  color += refl * fres * 0.018 * uEnvGain;
-  color += uRim * pow(fres, 2.8) * 0.07 * uRimGain;
-  color += uSheen * pow(grazing, 3.6) * 0.02;
+  float glass = mix(0.38, 0.05, core * facing);
+  glass = mix(glass, 0.46, sheet * (0.4 + grazing * 0.45));
+  glass = mix(glass, min(glass + 0.16, 0.52), window * sheet);
+  vec3 color = mix(interior, transmit * uEnvGain, clamp(glass, 0.04, 0.55));
+  color += refl * fres * 0.01 * uEnvGain;
+  color += uRim * pow(fres, 3.0) * 0.055 * uRimGain;
+  color += uSheen * pow(grazing, 3.8) * 0.016;
 
   if (uFogDensity > 0.0) {
     float dist = length(cameraPosition - vWorld);
