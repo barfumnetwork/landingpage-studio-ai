@@ -1,4 +1,4 @@
-import { AdditiveBlending, Color, FrontSide, ShaderMaterial, Vector2, Vector3, type CubeTexture, type Texture } from 'three';
+import { AdditiveBlending, Color, DoubleSide, FrontSide, ShaderMaterial, Vector2, Vector3, type CubeTexture, type Texture } from 'three';
 
 /**
  * Dark smoked crystal. The hall is rendered to a framebuffer first; wing
@@ -92,21 +92,25 @@ void main() {
   cubeRefr.b = textureCube(uEnv, normalize(refract(-v, n, 1.0 / (uIor + uDispersion)))).b;
   vec3 refl = textureCube(uEnv, reflect(-v, n)).rgb;
 
-  float thick = mix(1.35, mix(0.22, 0.55, 1.0 - ndv), uSheet);
-  float bend = mix(0.010, 0.034, uSheet) + grazing * 0.018 + thick * 0.008;
+  float thick = mix(1.2, mix(0.2, 0.48, 1.0 - ndv), uSheet);
+  float bend = mix(0.008, 0.018, uSheet) + grazing * 0.01;
   vec2 uv = gl_FragCoord.xy / max(uRes, vec2(1.0));
   vec2 offset = n.xy * bend;
-  vec3 screen = sampleHall(uv + offset, mix(2.4, 1.1, uSheet) + thick * 0.8);
+  vec3 straight = sampleHall(uv, mix(1.6, 0.8, uSheet));
+  vec3 bent = sampleHall(uv + offset, mix(2.2, 1.2, uSheet) + thick * 0.6);
+  vec3 screen = mix(straight, bent, mix(0.45, 0.8, uSheet));
   vec3 split = mix(cubeRefr, screen, uHasScene);
+  float incoming = dot(split, vec3(0.3, 0.54, 0.16));
 
-  float path = mix(uThickness * 0.08, uThickness * 2.4, thick * ndv);
-  vec3 beer = exp(-uAbsorb * (path * uAtten * 1.6));
-  vec3 smoked = split * beer * mix(vec3(0.42, 0.38, 0.33), vec3(0.90, 0.80, 0.64), uSheet);
-  vec3 interior = uAbsorb * mix(0.045, 0.016, uSheet);
+  float path = mix(uThickness * 0.06, uThickness * 1.8, thick * ndv);
+  vec3 beer = exp(-uAbsorb * (path * uAtten * 1.2));
+  vec3 smoked = split * beer * mix(vec3(0.55, 0.48, 0.4), vec3(0.92, 0.82, 0.66), uSheet);
+  vec3 interior = uAbsorb * mix(0.04, 0.014, uSheet);
 
-  float glass = mix(0.36, 0.86, uSheet);
-  glass *= mix(1.0, 0.62, fres);
-  glass = clamp(glass * uEnvGain, 0.22, 0.94);
+  float glass = mix(0.42, 0.88, uSheet);
+  glass = max(glass, smoothstep(0.12, 0.4, incoming) * mix(0.62, 0.9, uSheet));
+  glass *= mix(1.0, 0.72, fres);
+  glass = clamp(glass * max(uEnvGain, 0.85), 0.28, 0.95);
   vec3 color = mix(interior, smoked, glass);
   color += refl * fres * mix(0.018, 0.034, uSheet) * uEnvGain;
   color += uRim * pow(fres, 2.8) * mix(0.035, 0.07, uSheet) * uRimGain;
@@ -234,7 +238,7 @@ export function createCrystalMaterials(look: CrystalLook = {}): CrystalMaterials
     uniforms: wingUniforms,
     vertexShader,
     fragmentShader: bodyFragment,
-    side: FrontSide,
+    side: DoubleSide,
     toneMapped: true,
     fog: false,
   });
