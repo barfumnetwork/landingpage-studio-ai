@@ -561,7 +561,7 @@ export function createCinematicWorld(quality: WorldQuality): CinematicWorld {
   const windowMat = lit('window', softEmitter(0xd4b07a, 0.62, 1.4));
   const aperture = own(
     new MeshBasicMaterial({
-      color: new Color(0xe8c48a).multiplyScalar(1.55),
+      color: new Color(0xe0b87a).multiplyScalar(0.95),
       toneMapped: true,
       side: DoubleSide,
       depthWrite: false,
@@ -571,7 +571,7 @@ export function createCinematicWorld(quality: WorldQuality): CinematicWorld {
   );
   const apertureCool = own(
     new MeshBasicMaterial({
-      color: new Color(0x9aafb8).multiplyScalar(0.85),
+      color: new Color(0x8a9aa4).multiplyScalar(0.55),
       toneMapped: true,
       side: DoubleSide,
       depthWrite: false,
@@ -684,14 +684,14 @@ export function createCinematicWorld(quality: WorldQuality): CinematicWorld {
         { z: -148, side: -1, h: 52, w: 10 },
       ]
     : [
-        { z: -28, side: -1, h: 40, w: 7 },
-        { z: -58, side: 1, h: 48, w: 8, cool: true },
-        { z: -88, side: -1, h: 56, w: 9 },
-        { z: -118, side: 1, h: 46, w: 8 },
-        { z: -152, side: -1, h: 62, w: 11 },
-        { z: -186, side: 1, h: 50, w: 8, cool: true },
-        { z: -220, side: -1, h: 70, w: 12 },
-        { z: -258, side: 1, h: 54, w: 9 },
+        { z: -28, side: -1, h: 46, w: 16 },
+        { z: -58, side: 1, h: 54, w: 18, cool: true },
+        { z: -88, side: -1, h: 62, w: 20 },
+        { z: -118, side: 1, h: 50, w: 17 },
+        { z: -152, side: -1, h: 68, w: 22 },
+        { z: -186, side: 1, h: 56, w: 18, cool: true },
+        { z: -220, side: -1, h: 74, w: 24 },
+        { z: -258, side: 1, h: 58, w: 19 },
       ];
   for (const slot of slots) {
     const x = slot.side * 17.5;
@@ -710,6 +710,34 @@ export function createCinematicWorld(quality: WorldQuality): CinematicWorld {
       slot.side * Math.PI * 0.5,
     );
     reveal.renderOrder = 2;
+  }
+
+  const naves: Array<{ x: number; y: number; z: number; w: number; h: number; cool?: boolean }> = compact
+    ? [
+        { x: 0, y: 16, z: -70, w: 18, h: 40 },
+        { x: -4, y: 14, z: -148, w: 16, h: 36 },
+      ]
+    : [
+        { x: 1, y: 16, z: -78, w: 26, h: 56 },
+        { x: -7, y: 18, z: -168, w: 20, h: 48 },
+        { x: 3, y: 20, z: -228, w: 28, h: 62 },
+        { x: -2, y: 22, z: -272, w: 22, h: 52 },
+      ];
+  for (const nave of naves) {
+    const pane = place(mid, sheet, nave.cool ? apertureCool : aperture, nave.x, nave.y, nave.z, nave.w, nave.h, 1);
+    pane.renderOrder = 1;
+    const halo = place(
+      mid,
+      sheet,
+      nave.cool ? seamCool : seamWarm,
+      nave.x,
+      nave.y,
+      nave.z + 0.6,
+      nave.w * 1.12,
+      nave.h * 1.08,
+      1,
+    );
+    halo.renderOrder = 2;
   }
 
   place(near, block, nearDeep, -36, -8, 6, 18, 52, 14, 0.18);

@@ -96,8 +96,8 @@ export function createMasterTimeline(options: {
   tl.to(
     state,
     {
-      keyIntensity: 1.05,
-      fillIntensity: 0.48,
+      keyIntensity: 0.82,
+      fillIntensity: 0.4,
       bounceIntensity: 0.1,
       backIntensity: 0.12,
       hemiIntensity: 0.4,
@@ -107,7 +107,7 @@ export function createMasterTimeline(options: {
       clerestoryGain: 1,
       worldGlow: 0.22,
       bloom: 0.16,
-      envSweep: 0.95,
+      envSweep: 1.25,
       poolGain: 0.08,
       bank: 0.34,
       duration: BEATS.flight - BEATS.ascension,
@@ -118,8 +118,8 @@ export function createMasterTimeline(options: {
   tl.to(
     state,
     {
-      keyIntensity: 0.85,
-      fillIntensity: 0.36,
+      keyIntensity: 0.7,
+      fillIntensity: 0.32,
       rimIntensity: 0.28,
       envSweep: 0.82,
       shaftGain: 0.85,
@@ -135,8 +135,8 @@ export function createMasterTimeline(options: {
   tl.to(
     state,
     {
-      keyIntensity: 0.95,
-      fillIntensity: 0.42,
+      keyIntensity: 0.78,
+      fillIntensity: 0.36,
       rimIntensity: 0.2,
       envSweep: 1.15,
       worldGlow: 0.4,
@@ -153,8 +153,8 @@ export function createMasterTimeline(options: {
   tl.to(
     state,
     {
-      keyIntensity: 1.15,
-      fillIntensity: 0.3,
+      keyIntensity: 0.88,
+      fillIntensity: 0.28,
       bounceIntensity: 0.08,
       rimIntensity: 0.16,
       envSweep: 0.85,

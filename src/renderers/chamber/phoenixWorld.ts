@@ -14,9 +14,11 @@ import {
   Sphere,
   Vector3,
   WebGLCubeRenderTarget,
+  WebGLRenderTarget,
   HalfFloatType,
   LinearFilter,
   LinearMipmapLinearFilter,
+  NoToneMapping,
 } from 'three';
 import { createRendererRuntime, isDesktopPointer } from '../shared/createRendererRuntime';
 import { buildPhoenixRig, loadPhoenixParts, type PhoenixRig } from './phoenixAsset';
@@ -160,6 +162,17 @@ export function startPhoenixWorld(
   const cubeCamera = cubeTarget ? new CubeCamera(0.4, 900, cubeTarget) : null;
   if (cubeTarget) gl.track(cubeTarget);
 
+  const hallTarget = silhouette
+    ? null
+    : new WebGLRenderTarget(256, 256, {
+        type: HalfFloatType,
+        minFilter: LinearFilter,
+        magFilter: LinearFilter,
+        generateMipmaps: false,
+        depthBuffer: true,
+      });
+  if (hallTarget) gl.track(hallTarget);
+
   const crystal = createCrystalMaterials({
     rim: 0xd4c09a,
     attenuation: 0x2a333c,
@@ -169,11 +182,12 @@ export function startPhoenixWorld(
     attenuationDistance: 6.5,
     thickness: 0.28,
     roughness: 0.1,
-    envIntensity: compact ? 0.62 : 0.74,
+    envIntensity: compact ? 0.78 : 0.92,
     rimGain: compact ? 0.22 : 0.28,
     specGain: compact ? 0.06 : 0.08,
   });
   crystal.setMatte(silhouette);
+  if (env) crystal.setEnv(env.texture);
   if (!silhouette) crystal.setFog(new Color(FOG_COLOR), hazeDensity);
   else crystal.setFog(new Color(0x7a7a7a), 0);
   gl.track(crystal);
@@ -460,7 +474,7 @@ export function startPhoenixWorld(
     desired.copy(viewFwd).multiplyScalar(dist).add(subject);
     desired.x += dampX * birdRadius * 0.12;
     desired.y += dampY * birdRadius * 0.08;
-    const limit = corridor * 0.74;
+    const limit = corridor * 0.95;
     if (Math.abs(desired.x) > limit) {
       const before = desired.distanceTo(subject);
       desired.x = Math.sign(desired.x) * limit;
@@ -499,6 +513,13 @@ export function startPhoenixWorld(
       camera.updateProjectionMatrix();
       const dpr = renderer.getPixelRatio();
       ensurePost(Math.round(width * dpr), Math.round(height * dpr));
+      if (hallTarget) {
+        const scale = compact ? 0.4 : portrait ? 0.55 : 0.7;
+        hallTarget.setSize(
+          Math.max(128, Math.round(width * dpr * scale)),
+          Math.max(128, Math.round(height * dpr * scale)),
+        );
+      }
     }
     const aspect = width / height;
 
@@ -562,9 +583,9 @@ export function startPhoenixWorld(
     if (featherDetached) {
       const u = featherT;
       featherWorld.set(
-        featherOrigin.x + Math.sin(u * Math.PI * 2) * 6.2 * (1 - u * 0.18) - u * 2.4,
-        featherOrigin.y + Math.sin(u * Math.PI) * 2.2 - u * 4.5,
-        featherOrigin.z + u * 14 + Math.sin(u * Math.PI) * 3.2,
+        featherOrigin.x + Math.sin(u * Math.PI * 2) * 5.4 * (1 - u * 0.16) - u * 5.2,
+        featherOrigin.y + Math.sin(u * Math.PI) * 1.6 - u * 3.2,
+        featherOrigin.z + u * 16 + Math.sin(u * Math.PI) * 2.4,
       );
       if (snap) rig.heroFeather.position.copy(featherWorld);
       else rig.heroFeather.position.lerp(featherWorld, 1 - Math.exp(-4.2 * settle));
@@ -574,7 +595,7 @@ export function startPhoenixWorld(
         u * Math.PI * 2,
         Math.sin(u * Math.PI * 2) * 0.28 * (1 - u * 0.35),
       );
-      featherGrow = 1.15 + u * 0.22;
+      featherGrow = 1.42 + u * 0.28;
       rig.heroFeather.scale.copy(featherScale).multiplyScalar(featherGrow);
       rig.heroFeather.updateWorldMatrix(false, false);
     }
@@ -652,7 +673,7 @@ export function startPhoenixWorld(
       world.setRoleGain('shaft', cine.shaftGain);
       world.setRoleGain('pool', cine.poolGain);
       world.setRoleGain('clerestory', cine.clerestoryGain);
-      world.setRoleGain('window', 0.7 + cine.shaftGain * 0.5);
+      world.setRoleGain('window', 0.95 + cine.shaftGain * 0.55);
       world.setRoleGain('seam', 0.55 + cine.clerestoryGain * 0.4);
       world.setRoleGain('floorline', 0.2 + cine.worldGlow * 0.25);
       world.near.position.x = -dampX * 0.8;
@@ -662,7 +683,7 @@ export function startPhoenixWorld(
 
     crystal.update(elapsed);
 
-    if (cubeCamera && cubeTarget && (!envReady || still || frame % (compact ? 90 : 14) === 1)) {
+    if (cubeCamera && cubeTarget && (!envReady || still || frame < 8 || frame % (compact ? 90 : 10) === 1)) {
       rig.root.visible = false;
       rig.heroFeather.visible = false;
       cubeCamera.position.copy(rig.root.position);
@@ -671,6 +692,28 @@ export function startPhoenixWorld(
       rig.heroFeather.visible = true;
       crystal.setEnv(cubeTarget.texture);
       envReady = true;
+    }
+
+    if (hallTarget && !silhouette) {
+      const prevTone = renderer.toneMapping;
+      const prevAuto = renderer.autoClear;
+      rig.root.visible = false;
+      rig.heroFeather.visible = false;
+      if (backLight) backLight.mesh.visible = false;
+      renderer.toneMapping = NoToneMapping;
+      renderer.autoClear = true;
+      renderer.setRenderTarget(hallTarget);
+      renderer.clear();
+      renderer.render(scene, camera);
+      renderer.setRenderTarget(null);
+      renderer.toneMapping = prevTone;
+      renderer.autoClear = prevAuto;
+      rig.root.visible = true;
+      rig.heroFeather.visible = true;
+      if (backLight) backLight.mesh.visible = true;
+      const drawingW = Math.round((node.clientWidth || 1) * renderer.getPixelRatio());
+      const drawingH = Math.round((node.clientHeight || 1) * renderer.getPixelRatio());
+      crystal.setScene(hallTarget.texture, drawingW, drawingH);
     }
 
     if (post) post.setBloom(cine.bloom);
