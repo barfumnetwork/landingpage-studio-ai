@@ -319,15 +319,15 @@ function framedGallery(
   place(parent, geo.slab, mats.deep, x, y - h * 0.46, (z + back) * 0.5, w * 0.92, 1.1, depth);
 
   place(parent, geo.block, mats.inner, x, y, back, w * 0.98, h * 0.98, 1.4);
-  place(parent, geo.block, mats.glow, x, y, back + into * 0.4, w * 0.86, h * 0.86, 0.4);
-  place(parent, geo.block, mats.deep, x - w * 0.2, y - h * 0.1, back - into * 3.2, w * 0.28, h * 0.48, 2.8);
+  place(parent, geo.block, mats.glow, x, y, back + into * 0.35, w * 0.9, h * 0.9, 0.35);
 
-  const span = w * 0.7;
+  const span = w * 0.62;
   for (let i = 0; i < bars; i += 1) {
     const u = bars === 1 ? 0 : i / (bars - 1) - 0.5;
-    place(parent, geo.slab, mats.deep, x + u * span, y + h * 0.02, reveal, 1.15, h * 0.88, 1.1);
+    place(parent, geo.slab, mats.deep, x + u * span, y, reveal, 2.2, h * 0.9, 1.4);
   }
-  place(parent, geo.slab, mats.deep, x, y + h * 0.14, reveal, w * 0.8, 1.05, 1.1);
+  place(parent, geo.slab, mats.deep, x, y + h * 0.08, reveal, w * 0.82, 1.8, 1.4);
+  place(parent, geo.slab, mats.deep, x, y - h * 0.22, reveal, w * 0.82, 1.4, 1.4);
 }
 
 function skyDome(): { mesh: Mesh; geometry: BufferGeometry; material: ShaderMaterial } {
@@ -594,7 +594,7 @@ export function createCinematicWorld(quality: WorldQuality): CinematicWorld {
   );
   const innerGlow = own(
     new MeshBasicMaterial({
-      color: new Color(0xc9a56c).multiplyScalar(0.62),
+      color: new Color(0xd2b07a).multiplyScalar(0.88),
       toneMapped: true,
     }),
   );
@@ -747,18 +747,28 @@ export function createCinematicWorld(quality: WorldQuality): CinematicWorld {
 
   const galleries = compact
     ? [
-        { x: -2, y: 10, z: -70, w: 16, h: 34, depth: 18, into: 1 as const, mullions: 2 },
-        { x: 4, y: 12, z: -148, w: 18, h: 36, depth: 20, into: -1 as const, mullions: 3 },
+        { x: 0, y: 12, z: -72, w: 22, h: 38, depth: 18, into: 1 as const, mullions: 3 },
+        { x: -2, y: 14, z: -150, w: 20, h: 36, depth: 18, into: -1 as const, mullions: 3 },
       ]
     : [
-        { x: -3, y: 11, z: -94, w: 22, h: 40, depth: 22, into: 1 as const, mullions: 3 },
-        { x: 5, y: 13, z: -168, w: 18, h: 36, depth: 20, into: -1 as const, mullions: 3 },
-        { x: -4, y: 14, z: -204, w: 24, h: 42, depth: 24, into: -1 as const, mullions: 4 },
-        { x: 2, y: 16, z: -246, w: 26, h: 44, depth: 26, into: -1 as const, mullions: 3 },
-        { x: 0, y: 18, z: -292, w: 20, h: 40, depth: 22, into: -1 as const, mullions: 3 },
+        { x: -2, y: 12, z: -90, w: 34, h: 48, depth: 20, into: 1 as const, mullions: 5 },
+        { x: -5, y: 14, z: -202, w: 30, h: 44, depth: 22, into: -1 as const, mullions: 4 },
+        { x: 0, y: 16, z: -300, w: 24, h: 42, depth: 20, into: -1 as const, mullions: 3 },
       ];
   for (const gallery of galleries) {
     framedGallery(mid, place, { block, slab }, { stone, deep: deepStone, inner: innerWarm, glow: innerGlow }, gallery);
+  }
+
+  place(mid, block, deepStone, 0, 58, -reach * 0.5, CORRIDOR * 2.1, 6, reach * 1.05);
+  for (const z of compact ? [-40, -120] : [-40, -120, -200, -270]) {
+    const vault = new Mesh(rib, stone);
+    vault.position.set(0, 38, z);
+    vault.scale.set(CORRIDOR + 6, 22, 18);
+    mid.add(vault);
+    place(mid, block, stone, -(CORRIDOR - 6), FLOOR_Y + 6, z, 10, 12, 10);
+    place(mid, block, stone, CORRIDOR - 6, FLOOR_Y + 6, z, 10, 12, 10);
+    place(mid, block, deepStone, -(CORRIDOR - 6), 42, z, 12, 8, 12);
+    place(mid, block, deepStone, CORRIDOR - 6, 42, z, 12, 8, 12);
   }
 
   place(near, block, nearDeep, -36, -8, 6, 18, 52, 14, 0.18);

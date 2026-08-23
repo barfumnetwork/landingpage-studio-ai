@@ -86,28 +86,28 @@ void main() {
   vec3 refl = textureCube(uEnv, reflect(-v, n)).rgb;
 
   vec2 uv = gl_FragCoord.xy / max(uRes, vec2(1.0));
-  float bend = (0.038 + grazing * 0.055) * (1.2 + (1.0 - facing) * 0.55);
+  float bend = (0.09 + grazing * 0.08) * (1.15 + (1.0 - facing));
   vec2 offset = n.xy * bend;
   vec3 screen;
-  screen.r = texture2D(uScene, clamp(uv + offset * 1.1, 0.0, 1.0)).r;
+  screen.r = texture2D(uScene, clamp(uv + offset * 1.16, 0.0, 1.0)).r;
   screen.g = texture2D(uScene, clamp(uv + offset, 0.0, 1.0)).g;
-  screen.b = texture2D(uScene, clamp(uv + offset * 0.9, 0.0, 1.0)).b;
+  screen.b = texture2D(uScene, clamp(uv + offset * 0.86, 0.0, 1.0)).b;
   vec3 split = mix(cubeRefr, screen, uHasScene);
 
-  float core = exp(-22.0 * vLocal.x * vLocal.x);
-  float wing = smoothstep(0.09, 0.34, abs(vLocal.x));
-  float sheet = max(wing, 1.0 - core);
-  float path = mix(uThickness * 0.04, uThickness * 3.6, core * facing);
-  vec3 beer = exp(-uAbsorb * (path * uAtten * 3.4));
-  vec3 transmit = split * beer * vec3(0.46, 0.42, 0.36);
-  vec3 interior = uAbsorb * (0.028 + core * facing * 0.11);
+  float core = exp(-24.0 * vLocal.x * vLocal.x);
+  float wing = smoothstep(0.08, 0.3, abs(vLocal.x));
+  float sheet = max(wing, pow(1.0 - core, 1.15));
+  float path = mix(uThickness * 0.03, uThickness * 4.0, core * facing);
+  vec3 beer = exp(-uAbsorb * (path * uAtten * 3.0));
+  vec3 transmit = split * beer * vec3(0.58, 0.52, 0.44);
+  vec3 interior = uAbsorb * (0.025 + core * facing * 0.1);
 
-  float glass = mix(0.64, 0.08, core * facing);
-  glass = mix(glass, 0.72, sheet * (0.55 + grazing * 0.35));
-  vec3 color = mix(interior, transmit * uEnvGain, clamp(glass, 0.07, 0.76));
-  color += refl * fres * 0.014 * uEnvGain;
-  color += uRim * pow(fres, 3.2) * 0.05 * uRimGain;
-  color += uSheen * pow(grazing, 4.0) * 0.012;
+  float glass = mix(0.78, 0.07, core * facing);
+  glass = mix(glass, 0.84, sheet * (0.6 + grazing * 0.3));
+  vec3 color = mix(interior, transmit * uEnvGain, clamp(glass, 0.06, 0.86));
+  color += refl * fres * 0.012 * uEnvGain;
+  color += uRim * pow(fres, 3.4) * 0.04 * uRimGain;
+  color += uSheen * pow(grazing, 4.2) * 0.01;
 
   if (uFogDensity > 0.0) {
     float dist = length(cameraPosition - vWorld);
