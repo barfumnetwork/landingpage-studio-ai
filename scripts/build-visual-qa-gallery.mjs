@@ -42,7 +42,10 @@ const groups = [
       ['gallery-1440.png', 'Gallery 1440'],
       ['gallery-390.png', 'Gallery 390'],
       ['fullscreen-1440.png', 'Fullscreen Phoenix'],
-      ['motion-1440.jpg', 'Motion / Scroll strip'],
+      ['motion-1440.jpg', 'FULL SCROLL STRIP'],
+      ['scroll-000.png', 'Scroll 0%'],
+      ['scroll-050.png', 'Scroll 50%'],
+      ['scroll-100.png', 'Scroll 100%'],
     ],
   },
   {
