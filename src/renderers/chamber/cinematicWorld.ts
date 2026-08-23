@@ -297,37 +297,44 @@ function framedGallery(
     depth: number;
     into: 1 | -1;
     mullions?: number;
+    bar?: number;
+    ry?: number;
   },
 ): void {
-  const { x, y, z, w, h, depth, into } = spec;
+  const { w, h, depth, into } = spec;
   const bars = spec.mullions ?? 3;
+  const barW = spec.bar ?? 2.2;
   const jamb = Math.max(2.4, w * 0.16);
   const head = Math.max(2.8, h * 0.1);
   const sill = Math.max(1.8, h * 0.06);
   const thick = 5.2;
-  const back = z + into * depth;
-  const reveal = z + into * 1.6;
+  const back = into * depth;
+  const reveal = into * 1.6;
+  const root = new Group();
+  root.position.set(spec.x, spec.y, spec.z);
+  root.rotation.y = spec.ry ?? 0;
+  parent.add(root);
 
-  place(parent, geo.block, mats.deep, x - (w + jamb) * 0.5, y, z, jamb, h + head + sill, thick);
-  place(parent, geo.block, mats.deep, x + (w + jamb) * 0.5, y, z, jamb, h + head + sill, thick);
-  place(parent, geo.block, mats.stone, x, y + (h + head) * 0.5, z, w + jamb * 2.1, head, thick * 1.08);
-  place(parent, geo.block, mats.deep, x, y - (h + sill) * 0.5, z, w + jamb * 2.05, sill, thick * 1.04);
+  place(root, geo.block, mats.deep, -(w + jamb) * 0.5, 0, 0, jamb, h + head + sill, thick);
+  place(root, geo.block, mats.deep, (w + jamb) * 0.5, 0, 0, jamb, h + head + sill, thick);
+  place(root, geo.block, mats.stone, 0, (h + head) * 0.5, 0, w + jamb * 2.1, head, thick * 1.08);
+  place(root, geo.block, mats.deep, 0, -(h + sill) * 0.5, 0, w + jamb * 2.05, sill, thick * 1.04);
 
-  place(parent, geo.slab, mats.deep, x - w * 0.42, y, (z + back) * 0.5, 1.1, h * 0.96, depth);
-  place(parent, geo.slab, mats.deep, x + w * 0.42, y, (z + back) * 0.5, 1.1, h * 0.96, depth);
-  place(parent, geo.slab, mats.stone, x, y + h * 0.46, (z + back) * 0.5, w * 0.92, 1.2, depth);
-  place(parent, geo.slab, mats.deep, x, y - h * 0.46, (z + back) * 0.5, w * 0.92, 1.1, depth);
+  place(root, geo.slab, mats.deep, -w * 0.42, 0, back * 0.5, 1.1, h * 0.96, depth);
+  place(root, geo.slab, mats.deep, w * 0.42, 0, back * 0.5, 1.1, h * 0.96, depth);
+  place(root, geo.slab, mats.stone, 0, h * 0.46, back * 0.5, w * 0.92, 1.2, depth);
+  place(root, geo.slab, mats.deep, 0, -h * 0.46, back * 0.5, w * 0.92, 1.1, depth);
 
-  place(parent, geo.block, mats.inner, x, y, back, w * 0.98, h * 0.98, 1.4);
-  place(parent, geo.block, mats.glow, x, y, back + into * 0.35, w * 0.9, h * 0.9, 0.35);
+  place(root, geo.block, mats.inner, 0, 0, back, w * 0.98, h * 0.98, 1.4);
+  place(root, geo.block, mats.glow, 0, 0, back + into * 0.35, w * 0.9, h * 0.9, 0.35);
 
-  const span = w * 0.62;
+  const span = w * 0.72;
   for (let i = 0; i < bars; i += 1) {
     const u = bars === 1 ? 0 : i / (bars - 1) - 0.5;
-    place(parent, geo.slab, mats.deep, x + u * span, y, reveal, 2.2, h * 0.9, 1.4);
+    place(root, geo.slab, mats.deep, u * span, 0, reveal, barW, h * 0.9, 1.4);
   }
-  place(parent, geo.slab, mats.deep, x, y + h * 0.08, reveal, w * 0.82, 1.8, 1.4);
-  place(parent, geo.slab, mats.deep, x, y - h * 0.22, reveal, w * 0.82, 1.4, 1.4);
+  place(root, geo.slab, mats.deep, 0, h * 0.12, reveal, w * 0.86, Math.max(1.5, barW * 0.7), 1.4);
+  place(root, geo.slab, mats.deep, 0, -h * 0.18, reveal, w * 0.86, Math.max(1.3, barW * 0.58), 1.4);
 }
 
 function skyDome(): { mesh: Mesh; geometry: BufferGeometry; material: ShaderMaterial } {
@@ -751,7 +758,7 @@ export function createCinematicWorld(quality: WorldQuality): CinematicWorld {
         { x: -2, y: 14, z: -150, w: 20, h: 36, depth: 18, into: -1 as const, mullions: 3 },
       ]
     : [
-        { x: -11, y: 16, z: -88, w: 20, h: 46, depth: 18, into: 1 as const, mullions: 4 },
+        { x: -8, y: 10, z: -96, w: 30, h: 34, depth: 8, into: 1 as const, mullions: 5, bar: 1.5, ry: -0.64 },
         { x: -5, y: 14, z: -202, w: 30, h: 44, depth: 22, into: -1 as const, mullions: 4 },
         { x: 0, y: 16, z: -300, w: 24, h: 42, depth: 20, into: -1 as const, mullions: 3 },
       ];
