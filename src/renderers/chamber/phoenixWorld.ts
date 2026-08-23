@@ -419,7 +419,7 @@ export function startPhoenixWorld(
   }
 
   function featherFavour(time: number): number {
-    return smoothstep(0.52, 0.58, time) * (1 - smoothstep(0.7, 0.8, time));
+    return smoothstep(0.52, 0.58, time) * (1 - smoothstep(0.64, 0.7, time));
   }
 
   function fitCorners(
@@ -583,9 +583,9 @@ export function startPhoenixWorld(
     if (featherDetached) {
       const u = featherT;
       featherWorld.set(
-        featherOrigin.x + Math.sin(u * Math.PI * 2) * 4.4 * (1 - u * 0.16) - u * 2.6,
-        featherOrigin.y + Math.sin(u * Math.PI) * 1.6 - u * 3.2,
-        featherOrigin.z + u * 48 + Math.sin(u * Math.PI) * 2.4,
+        featherOrigin.x + Math.sin(u * Math.PI * 2) * 4.2 * (1 - u * 0.16) - u * 2.2,
+        featherOrigin.y + Math.sin(u * Math.PI) * 1.6 - u * 2.4,
+        featherOrigin.z + u * 20 + Math.sin(u * Math.PI) * 2.4,
       );
       if (snap) rig.heroFeather.position.copy(featherWorld);
       else rig.heroFeather.position.lerp(featherWorld, 1 - Math.exp(-4.2 * settle));
@@ -595,7 +595,7 @@ export function startPhoenixWorld(
         u * Math.PI * 2,
         Math.sin(u * Math.PI * 2) * 0.28 * (1 - u * 0.35),
       );
-      featherGrow = 2.05 + u * 0.4;
+      featherGrow = 1.58 + u * 0.22;
       rig.heroFeather.scale.copy(featherScale).multiplyScalar(featherGrow);
       rig.heroFeather.updateWorldMatrix(false, false);
     }
