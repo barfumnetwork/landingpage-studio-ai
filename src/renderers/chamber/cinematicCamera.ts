@@ -25,8 +25,8 @@ export const BEATS = {
   ascension: 0.15,
   flight: 0.35,
   feather: 0.55,
-  infinity: 0.68,
-  rebirth: 0.85,
+  infinity: 0.75,
+  rebirth: 1.0,
 } as const;
 
 export const FLIGHT_PATH: FlightKey[] = [
@@ -45,35 +45,29 @@ export const FLIGHT_PATH: FlightKey[] = [
 ];
 
 const LANDSCAPE: Key[] = [
-  { t: 0.0, dir: [0.34, 0.16, 1.0], fill: 0.42, fov: 36, aim: [0, 0.1, 0], roll: 0.02, bias: [0.14, 0.05] },
-  { t: 0.1, dir: [0.44, 0.08, 0.96], fill: 0.48, fov: 36, aim: [0, 0.12, 0], roll: 0.015, bias: [0.16, 0.04] },
-  { t: 0.2, dir: [0.66, -0.26, 0.72], fill: 0.54, fov: 38, aim: [0, 0.16, 0], roll: -0.02, bias: [0.16, -0.05] },
-  { t: 0.3, dir: [0.82, -0.16, 0.18], fill: 0.6, fov: 39, aim: [0, 0.14, 0], roll: -0.02, bias: [0.16, 0.0] },
-  { t: 0.4, dir: [0.74, -0.14, -0.56], fill: 0.66, fov: 40, aim: [0, 0.12, 0], roll: 0.02, bias: [0.16, 0.05] },
-  { t: 0.48, dir: [0.52, -0.06, -0.84], fill: 0.68, fov: 41, aim: [0, 0.12, 0], roll: 0.03, bias: [0.14, 0.05] },
-  { t: 0.58, dir: [0.3, 0.1, 0.92], fill: 0.66, fov: 42, aim: [0, 0.05, 0], roll: 0.01, bias: [0.12, 0.02] },
-  { t: 0.64, dir: [0.22, 0.06, 1.0], fill: 0.7, fov: 42, aim: [0, 0.06, 0], roll: 0.0, bias: [0.1, 0.0] },
-  { t: 0.72, dir: [0.4, -0.34, 0.84], fill: 0.68, fov: 46, aim: [0, 0.14, 0], roll: -0.04, bias: [0.12, -0.04] },
-  { t: 0.79, dir: [0.7, -0.1, -0.62], fill: 0.7, fov: 47, aim: [0, 0.12, 0], roll: 0.05, bias: [0.14, 0.04] },
-  { t: 0.88, dir: [0.5, 0.16, 0.86], fill: 0.6, fov: 41, aim: [0, 0.1, 0], roll: 0.02, bias: [0.12, 0.02] },
-  { t: 0.95, dir: [0.44, 0.14, 0.9], fill: 0.54, fov: 39, aim: [0, 0.08, 0], roll: 0.01, bias: [0.1, 0.02] },
-  { t: 1.0, dir: [0.38, 0.12, 0.92], fill: 0.46, fov: 38, aim: [0, 0.06, 0], roll: 0.0, bias: [0.1, 0.02] },
+  { t: 0.0, dir: [0.3, 0.12, 1.0], fill: 0.4, fov: 36, aim: [0, 0.08, 0], roll: 0.015, bias: [0.14, 0.08] },
+  { t: 0.15, dir: [0.52, 0.02, 0.86], fill: 0.48, fov: 37, aim: [0, 0.1, 0], roll: 0.01, bias: [0.15, 0.06] },
+  { t: 0.26, dir: [0.7, -0.04, 0.62], fill: 0.54, fov: 38, aim: [0, 0.1, 0], roll: -0.015, bias: [0.15, 0.04] },
+  { t: 0.35, dir: [0.82, -0.05, 0.42], fill: 0.58, fov: 38, aim: [0, 0.1, 0], roll: -0.02, bias: [0.14, 0.04] },
+  { t: 0.45, dir: [0.74, -0.02, 0.18], fill: 0.56, fov: 39, aim: [0, 0.08, 0], roll: 0.01, bias: [0.13, 0.03] },
+  { t: 0.55, dir: [0.28, 0.08, 0.96], fill: 0.42, fov: 40, aim: [0, 0.02, 0], roll: 0.01, bias: [0.08, 0.02] },
+  { t: 0.65, dir: [0.34, 0.06, 1.0], fill: 0.4, fov: 42, aim: [0, 0.04, 0], roll: 0.0, bias: [0.08, 0.02] },
+  { t: 0.75, dir: [0.48, -0.06, 0.86], fill: 0.5, fov: 46, aim: [0, 0.1, 0], roll: -0.02, bias: [0.1, 0.04] },
+  { t: 0.88, dir: [0.4, 0.08, 0.9], fill: 0.48, fov: 40, aim: [0, 0.08, 0], roll: 0.01, bias: [0.1, 0.04] },
+  { t: 1.0, dir: [0.34, 0.1, 0.94], fill: 0.44, fov: 38, aim: [0, 0.06, 0], roll: 0.0, bias: [0.1, 0.05] },
 ];
 
 const PORTRAIT: Key[] = [
-  { t: 0.0, dir: [0.16, 0.2, 1.0], fill: 0.32, fov: 46, aim: [0, 0.08, 0], roll: 0.01, bias: [0.0, 0.1] },
-  { t: 0.1, dir: [0.2, 0.12, 1.0], fill: 0.38, fov: 46, aim: [0, 0.1, 0], roll: 0.01, bias: [0.0, 0.1] },
-  { t: 0.2, dir: [0.24, -0.3, 0.98], fill: 0.42, fov: 48, aim: [0, 0.14, 0], roll: -0.01, bias: [0.0, 0.05] },
-  { t: 0.3, dir: [0.34, -0.16, 0.9], fill: 0.48, fov: 48, aim: [0, 0.12, 0], roll: -0.01, bias: [0.0, 0.08] },
-  { t: 0.4, dir: [0.3, -0.14, -0.94], fill: 0.54, fov: 49, aim: [0, 0.1, 0], roll: 0.02, bias: [0.0, 0.1] },
-  { t: 0.48, dir: [0.2, -0.06, -1.0], fill: 0.58, fov: 49, aim: [0, 0.1, 0], roll: 0.02, bias: [0.0, 0.1] },
-  { t: 0.58, dir: [0.16, 0.1, 1.0], fill: 0.62, fov: 49, aim: [0, 0.04, 0], roll: 0.01, bias: [0.0, 0.06] },
-  { t: 0.64, dir: [0.12, 0.06, 1.0], fill: 0.66, fov: 50, aim: [0, 0.05, 0], roll: 0.0, bias: [0.0, 0.04] },
-  { t: 0.72, dir: [0.24, -0.34, 0.94], fill: 0.64, fov: 52, aim: [0, 0.12, 0], roll: -0.03, bias: [0.0, 0.0] },
-  { t: 0.79, dir: [0.26, -0.12, -0.94], fill: 0.66, fov: 53, aim: [0, 0.1, 0], roll: 0.03, bias: [0.0, 0.05] },
-  { t: 0.88, dir: [0.18, 0.16, 1.0], fill: 0.54, fov: 49, aim: [0, 0.08, 0], roll: 0.02, bias: [0.0, 0.08] },
-  { t: 0.95, dir: [0.12, 0.12, 1.0], fill: 0.46, fov: 47, aim: [0, 0.06, 0], roll: 0.01, bias: [0.0, 0.08] },
-  { t: 1.0, dir: [0.1, 0.1, 1.0], fill: 0.42, fov: 46, aim: [0, 0.05, 0], roll: 0.0, bias: [0.0, 0.08] },
+  { t: 0.0, dir: [0.2, 0.14, 1.0], fill: 0.34, fov: 46, aim: [0, 0.06, 0], roll: 0.01, bias: [0.0, 0.12] },
+  { t: 0.15, dir: [0.46, 0.06, 0.88], fill: 0.4, fov: 47, aim: [0, 0.08, 0], roll: 0.008, bias: [0.0, 0.11] },
+  { t: 0.26, dir: [0.66, 0.0, 0.7], fill: 0.44, fov: 47, aim: [0, 0.08, 0], roll: -0.01, bias: [0.0, 0.1] },
+  { t: 0.35, dir: [0.78, -0.03, 0.52], fill: 0.46, fov: 48, aim: [0, 0.08, 0], roll: -0.015, bias: [0.0, 0.1] },
+  { t: 0.45, dir: [0.64, 0.0, 0.72], fill: 0.44, fov: 48, aim: [0, 0.06, 0], roll: 0.01, bias: [0.0, 0.09] },
+  { t: 0.55, dir: [0.18, 0.1, 1.0], fill: 0.36, fov: 48, aim: [0, 0.02, 0], roll: 0.008, bias: [0.0, 0.08] },
+  { t: 0.65, dir: [0.22, 0.08, 1.0], fill: 0.36, fov: 49, aim: [0, 0.03, 0], roll: 0.0, bias: [0.0, 0.08] },
+  { t: 0.75, dir: [0.32, 0.02, 0.94], fill: 0.4, fov: 50, aim: [0, 0.06, 0], roll: -0.01, bias: [0.0, 0.1] },
+  { t: 0.88, dir: [0.2, 0.1, 1.0], fill: 0.38, fov: 48, aim: [0, 0.06, 0], roll: 0.008, bias: [0.0, 0.1] },
+  { t: 1.0, dir: [0.16, 0.12, 1.0], fill: 0.36, fov: 46, aim: [0, 0.05, 0], roll: 0.0, bias: [0.0, 0.1] },
 ];
 
 const BANK: Array<{ t: number; v: number }> = [
@@ -174,7 +168,7 @@ export function createCameraTrack(portrait: boolean) {
 }
 
 export function orbitAngle(time: number): number {
-  return Math.sin(time * Math.PI * 1.6) * 0.34 + Math.sin(time * Math.PI * 0.6) * 0.16;
+  return Math.sin(time * Math.PI * 0.7) * 0.06;
 }
 
 export function flightBank(time: number): number {

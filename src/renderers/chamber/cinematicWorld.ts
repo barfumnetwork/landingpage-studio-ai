@@ -24,7 +24,6 @@ import {
   type WebGLRenderer,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { sampleFlight } from './cinematicCamera';
 
 export interface WorldQuality {
   compact: boolean;
@@ -45,6 +44,7 @@ export interface CinematicWorld {
   beacon: Mesh;
   corridor: number;
   setGlow: (value: number) => void;
+  setRoleGain: (role: string, value: number) => void;
   setHaze: (density: number) => void;
   update: (time: number, eye: Vector3) => void;
   dispose: () => void;
@@ -57,7 +57,6 @@ const CHAMPAGNE = 0xe6cfa5;
 const COOL = 0x8299a0;
 const HAZE = 0x5c6673;
 
-const GATE_SPACING = 58;
 const CORRIDOR = 42;
 const FLOOR_Y = -46;
 const SPRING_Y = 6;
@@ -423,33 +422,33 @@ export function createChamberEnvironment(renderer: WebGLRenderer): {
     envScene.add(mesh);
     parts.push(mesh);
   };
-  add(panel, CHAMPAGNE, 1.35, (m) => {
-    m.position.set(-1.5, 9, 1.5);
+  add(panel, CHAMPAGNE, 0.55, (m) => {
+    m.position.set(-1.5, 10, 1.5);
     m.rotation.x = Math.PI / 2;
   });
-  add(panel, 0xc58a4b, 0.42, (m) => {
+  add(panel, 0xc58a4b, 0.18, (m) => {
     m.position.set(0, -8, 0);
     m.rotation.x = -Math.PI / 2;
   });
-  add(panel, COOL, 0.5, (m) => {
+  add(panel, COOL, 0.32, (m) => {
     m.position.set(9, 1, 0);
     m.rotation.y = -Math.PI / 2;
   });
-  add(panel, STONE, 0.22, (m) => {
+  add(panel, STONE, 0.16, (m) => {
     m.position.set(-9, 1, 0);
     m.rotation.y = Math.PI / 2;
   });
-  add(strip, CHAMPAGNE, 2.4, (m) => m.position.set(1.5, 2, -8));
-  add(strip, CHAMPAGNE, 1.1, (m) => {
-    m.position.set(-7, 2, -4);
+  add(strip, CHAMPAGNE, 0.85, (m) => m.position.set(1.5, 3, -8));
+  add(strip, CHAMPAGNE, 0.4, (m) => {
+    m.position.set(-7, 3, -4);
     m.rotation.y = 0.8;
   });
-  add(strip, COOL, 0.9, (m) => {
-    m.position.set(6.5, 2, 7);
+  add(strip, COOL, 0.55, (m) => {
+    m.position.set(6.5, 3, 7);
     m.rotation.y = -0.6;
   });
   const pmrem = new PMREMGenerator(renderer);
-  const target = pmrem.fromScene(envScene, 0.035);
+  const target = pmrem.fromScene(envScene, 0.08);
   panel.dispose();
   strip.dispose();
   parts.forEach((mesh) => (mesh.material as MeshBasicMaterial).dispose());
@@ -477,9 +476,11 @@ export function createCinematicWorld(quality: WorldQuality): CinematicWorld {
   };
   const emitters: ShaderMaterial[] = [];
   const emitterRoles: Record<string, ShaderMaterial[]> = {};
+  const baseIntensity = new WeakMap<ShaderMaterial, number>();
   const lit = (role: string, material: ShaderMaterial): ShaderMaterial => {
     emitters.push(own(material));
     (emitterRoles[role] ??= []).push(material);
+    baseIntensity.set(material, material.uniforms.uIntensity!.value);
     return material;
   };
 
@@ -549,172 +550,161 @@ export function createCinematicWorld(quality: WorldQuality): CinematicWorld {
   own(sky.material);
   far.add(sky.mesh);
 
-  const edgeLight = lit('clerestory', softEmitter(CHAMPAGNE, 0.85, 4.2));
-  const floorLight = lit('floorline', softEmitter(CHAMPAGNE, 0.3, 3.0));
-  const seamWarm = lit('seam', softEmitter(CHAMPAGNE, 0.52, 2.4));
-  const seamCool = lit('seam', softEmitter(COOL, 0.4, 2.4));
-  const shaftWarm = lit('shaft', shaftMaterial(CHAMPAGNE, 0.42));
-  const shaftCool = lit('shaft', shaftMaterial(COOL, 0.3));
-  const poolWarm = lit('pool', poolMaterial(CHAMPAGNE, 0.26));
-  const poolCool = lit('pool', poolMaterial(COOL, 0.18));
+  const edgeLight = lit('clerestory', softEmitter(CHAMPAGNE, 0.48, 3.8));
+  const floorLight = lit('floorline', softEmitter(CHAMPAGNE, 0.08, 3.6));
+  const seamWarm = lit('seam', softEmitter(CHAMPAGNE, 0.28, 2.6));
+  const seamCool = lit('seam', softEmitter(COOL, 0.2, 2.6));
+  const shaftWarm = lit('shaft', shaftMaterial(CHAMPAGNE, 0.2));
+  const shaftCool = lit('shaft', shaftMaterial(COOL, 0.14));
+  const poolWarm = lit('pool', poolMaterial(CHAMPAGNE, 0.07));
+  const poolCool = lit('pool', poolMaterial(COOL, 0.04));
+  const windowMat = lit('window', softEmitter(0xd4b07a, 0.46, 1.5));
 
   const floor = place(far, sheet, polished, 0, FLOOR_Y, -reach * 0.45, 320, reach * 1.6, 1);
   floor.rotation.x = -Math.PI / 2;
   for (const side of [-1, 1]) {
-    const line = place(far, sheet, floorLight, side * 26, FLOOR_Y + 0.2, -reach * 0.45, 4.5, reach * 1.5, 1);
+    const line = place(far, sheet, floorLight, side * 24, FLOOR_Y + 0.18, -reach * 0.45, 2.2, reach * 1.5, 1);
     line.rotation.x = -Math.PI / 2;
     line.renderOrder = 2;
-    place(far, block, stone, side * (CORRIDOR + 13), FLOOR_Y + 3, -reach * 0.45, 30, 6, reach * 1.6);
-    place(far, block, deepStone, side * (CORRIDOR + 6.6), FLOOR_Y + 5.2, -reach * 0.45, 3.2, 2.4, reach * 1.6);
+    place(far, block, stone, side * (CORRIDOR + 16), FLOOR_Y + 4, -reach * 0.45, 34, 8, reach * 1.6);
+    place(far, block, deepStone, side * (CORRIDOR + 7.2), FLOOR_Y + 3.4, -reach * 0.45, 4.2, 3.2, reach * 1.6);
   }
 
   const shafts: Mesh[] = [];
   const bays: Vector3[] = [];
   const lamps: PointLight[] = [];
-  for (let i = 0; i < (compact ? 2 : 4); i += 1) {
-    const lamp = new PointLight(i % 2 === 1 ? COOL : CHAMPAGNE, 4600, 320, 2);
-    lamp.castShadow = false;
-    lamps.push(lamp);
-    root.add(lamp);
-  }
 
-  const gates = Math.max(4, Math.round(reach / GATE_SPACING) + 2);
-  for (let i = 0; i < gates; i += 1) {
-    const z = 30 - i * GATE_SPACING;
-    const wobble = Math.sin(i * 1.9);
-    const open = CORRIDOR + wobble * 3;
-    const pierWidth = 16 + Math.abs(Math.cos(i * 0.8)) * 8;
-    const depth = 17 + (i % 3) * 4;
-    const spring = SPRING_Y + wobble * 3;
+  type BayKind = 'portal' | 'window' | 'chapel' | 'crossing';
+  const hall: Array<{ z: number; span: number; pier: number; depth: number; spring: number; kind: BayKind }> = compact
+    ? [
+        { z: 16, span: 40, pier: 22, depth: 20, spring: 8, kind: 'portal' },
+        { z: -58, span: 48, pier: 18, depth: 16, spring: 14, kind: 'window' },
+        { z: -148, span: 56, pier: 20, depth: 18, spring: 22, kind: 'crossing' },
+      ]
+    : [
+        { z: 20, span: 38, pier: 24, depth: 22, spring: 6, kind: 'portal' },
+        { z: -52, span: 46, pier: 18, depth: 16, spring: 10, kind: 'window' },
+        { z: -132, span: 34, pier: 30, depth: 26, spring: 4, kind: 'chapel' },
+        { z: -214, span: 60, pier: 20, depth: 18, spring: 18, kind: 'crossing' },
+        { z: -300, span: 42, pier: 26, depth: 20, spring: 8, kind: 'window' },
+      ];
+
+  hall.forEach((bay, i) => {
+    const open = bay.span;
+    const pierWidth = bay.pier;
+    const depth = bay.depth;
+    const spring = SPRING_Y + bay.spring;
     const shaftLen = spring - FLOOR_Y;
+    const tall = bay.kind === 'crossing' ? 1.35 : bay.kind === 'chapel' ? 0.88 : 1;
 
-    for (const s of [-1, 1]) {
+    for (const s of [-1, 1] as const) {
       const x = s * (open + pierWidth * 0.5);
-      place(mid, block, deepStone, x, FLOOR_Y + 7, z, pierWidth * 1.09, 8, depth * 1.09);
-      place(mid, block, stone, x, FLOOR_Y + shaftLen * 0.5 + 4, z, pierWidth, shaftLen, depth);
-      place(mid, block, deepStone, x, spring - 0.5, z, pierWidth * 1.14, 5, depth * 1.12);
-      for (let f = 0; f < 4; f += 1) {
-        place(mid, block, deepStone, s * (open - 0.7), FLOOR_Y + shaftLen * 0.5 + 4, z - depth * 0.36 + f * depth * 0.24, 2.0, shaftLen - 12, 2.0);
+      place(mid, block, deepStone, x, FLOOR_Y + 8, bay.z, pierWidth * 1.12, 10, depth * 1.16);
+      place(mid, block, stone, x, FLOOR_Y + shaftLen * 0.5 * tall + 6, bay.z, pierWidth, shaftLen * tall, depth);
+      place(mid, block, deepStone, x, spring * tall + 2, bay.z, pierWidth * 1.18, 7, depth * 1.1);
+      if (bay.kind === 'chapel') {
+        place(mid, block, deepStone, s * (open + 28), FLOOR_Y + 38, bay.z - 18, 22, 76, 36);
+      } else {
+        place(mid, block, deepStone, s * (open + 18), FLOOR_Y + 52 * tall, bay.z - 22, 14, 96 * tall, 28);
       }
-      const bayZ = z - GATE_SPACING * 0.5;
-      const bayLen = GATE_SPACING - depth;
-      place(mid, block, deepStone, s * (open + 14), FLOOR_Y + 46, z - GATE_SPACING * 0.5, 12, 108, bayLen);
-      const slot = place(mid, sheet, i % 3 === 1 ? seamCool : seamWarm, s * (open + 7.6), FLOOR_Y + 30, bayZ, bayLen * 0.5, 58, 1, s * Math.PI * 0.5);
+      const slot = place(
+        mid,
+        sheet,
+        i % 2 === 1 ? seamCool : seamWarm,
+        s * (open + 8),
+        FLOOR_Y + 34,
+        bay.z - 20,
+        22,
+        48,
+        1,
+        s * Math.PI * 0.5,
+      );
       slot.renderOrder = 2;
-      bays.push(new Vector3(s * (open - 16), FLOOR_Y + 48, bayZ));
+      bays.push(new Vector3(s * (open - 14), FLOOR_Y + 46, bay.z - 16));
     }
 
-    const vaultR = open + pierWidth * 0.16;
-    const arches = compact ? 3 : 8;
-    for (let a = 0; a < arches; a += 1) {
-      const arc = new Mesh(rib, a % 3 === 1 ? deepStone : stone);
-      arc.position.set(0, spring, z + depth * 0.5 - (a / Math.max(arches - 1, 1)) * (GATE_SPACING - 8));
-      const heavy = a % 4 === 0;
-      arc.scale.set(vaultR, vaultR * 0.94, heavy ? 62 : 34);
-      mid.add(arc);
-    }
+    const vaultR = open + pierWidth * 0.12;
+    const arc = new Mesh(rib, i % 2 === 0 ? stone : deepStone);
+    arc.position.set(0, spring, bay.z);
+    arc.scale.set(vaultR, vaultR * (bay.kind === 'crossing' ? 1.12 : 0.92), bay.kind === 'crossing' ? 48 : 28);
+    mid.add(arc);
 
-    if (i % 2 === 0) {
-      const glow = place(mid, sheet, edgeLight, 0, LINTEL_Y + 14, z - depth, open * 1.5, 13.0, 1);
+    if (bay.kind === 'window' || bay.kind === 'crossing') {
+      const glow = place(mid, sheet, edgeLight, 0, LINTEL_Y + (bay.kind === 'crossing' ? 28 : 10), bay.z - 8, open * 1.15, bay.kind === 'crossing' ? 22 : 11, 1);
       glow.renderOrder = 2;
+      for (const s of [-1, 1] as const) {
+        const win = place(mid, sheet, windowMat, s * (open + 2), 10 + (i % 2) * 8, bay.z - 6, 3.2, bay.kind === 'crossing' ? 36 : 22, 1, s * Math.PI * 0.5);
+        win.renderOrder = 2;
+      }
     }
 
-    const crown = place(mid, sheet, i % 3 === 1 ? seamCool : seamWarm, 0, spring + (open + pierWidth * 0.16) * 0.9, z - GATE_SPACING * 0.5, open * 0.34, GATE_SPACING - depth, 1);
-    crown.rotation.x = Math.PI / 2;
-    crown.renderOrder = 2;
-
-    const zs = z - GATE_SPACING * 0.5;
-    const bx = (i % 4 === 1 ? -1 : 1) * (open - 17 - (i % 3) * 5);
-    const bw = 15 + (i % 3) * 6;
-    const cool = i % 5 === 2;
-    const top = spring + (open + pierWidth * 0.16) * 0.9;
-    const shaft = place(mid, sheet, cool ? shaftCool : shaftWarm, bx, (top + FLOOR_Y) * 0.5, zs, bw, top - FLOOR_Y, 1);
-    shaft.renderOrder = 3;
-    shafts.push(shaft);
-    const pool = place(far, sheet, cool ? poolCool : poolWarm, bx, FLOOR_Y + 0.4, zs, bw * 2.4, bw * 2.4, 1);
-    pool.rotation.x = -Math.PI / 2;
-    pool.renderOrder = 2;
-
-    if (i % 3 === 0) {
-      place(mid, slab, darkGlass, (i % 6 === 0 ? -1 : 1) * (open - 11), 4 + wobble * 12, z - 26, 2.0, 56, 15, 0.2 * wobble);
+    if (i === 1 || bay.kind === 'crossing') {
+      const cool = bay.kind === 'window';
+      const top = spring + vaultR * 0.7;
+      const bx = (i % 2 === 0 ? -1 : 1) * (open * 0.28);
+      const shaft = place(mid, sheet, cool ? shaftCool : shaftWarm, bx, (top + FLOOR_Y) * 0.5, bay.z - 12, 12, top - FLOOR_Y, 1);
+      shaft.renderOrder = 3;
+      shafts.push(shaft);
+      if (bay.kind === 'crossing') {
+        const pool = place(far, sheet, cool ? poolCool : poolWarm, bx, FLOOR_Y + 0.35, bay.z - 12, 28, 28, 1);
+        pool.rotation.x = -Math.PI / 2;
+        pool.renderOrder = 2;
+      }
     }
-  }
 
-  const path = new Vector3();
-  const steps = compact ? 6 : 26;
-  for (let k = 0; k <= steps; k += 1) {
-    const t = k / steps;
-    sampleFlight(t, path);
-    if (path.z < -reach) continue;
-    const s = k % 2 === 0 ? 1 : -1;
-    if (k % 3 === 0) {
-      const arc = new Mesh(rib, nearDeep);
-      arc.position.set(Math.sin(k * 1.3) * 5, path.y - 26 - (k % 3) * 5, path.z - 7);
-      const r = 34 + (k % 4) * 6;
-      arc.scale.set(r, r * 1.05, 22);
-      arc.rotation.z = Math.sin(k * 0.9) * 0.12;
-      near.add(arc);
+    if (bay.kind === 'chapel') {
+      place(mid, slab, darkGlass, (i % 2 === 0 ? -1 : 1) * (open - 8), 6, bay.z - 20, 1.8, 42, 18, 0.12);
     }
-    if (k % 3 === 1) {
-      const x = s * (38 + (k % 4) * 4);
-      place(near, block, nearStone, x, path.y - 6, path.z - 14, 13, 96, 11, s * 0.22);
-      place(near, slab, nearDeep, x - s * 6, path.y - 6, path.z - 14, 3.2, 88, 7, s * 0.22);
-    }
-  }
+  });
 
-  const walls = compact ? 5 : Math.round(gates * 1.6);
-  for (let i = 0; i < walls; i += 1) {
-    const z = 20 - i * (reach / walls);
-    const h = 150 + Math.abs(Math.sin(i * 2.1)) * 90;
-    place(far, block, deepStone, -78 - (i % 3) * 14, h * 0.5 + FLOOR_Y, z, 40, h, 40);
-    place(far, block, deepStone, 80 + (i % 4) * 12, h * 0.45 + FLOOR_Y, z + 26, 36, h * 0.9, 38);
+  place(near, block, nearDeep, -36, -8, 6, 18, 52, 14, 0.18);
+  place(near, slab, nearStone, 40, -4, -10, 16, 64, 12, -0.22);
+  place(near, block, nearDeep, 28, -18, -28, 12, 28, 10, 0.1);
+
+  const farMasses = compact ? 4 : 7;
+  for (let i = 0; i < farMasses; i += 1) {
+    const z = 8 - i * (reach / farMasses) - (i % 2) * 18;
+    const h = 120 + (i % 3) * 55 + (i % 2) * 30;
+    const left = -92 - (i % 3) * 18;
+    const right = 96 + (i % 4) * 14;
+    place(far, block, deepStone, left, h * 0.42 + FLOOR_Y, z, 46, h, 32);
+    place(far, block, deepStone, right, h * 0.38 + FLOOR_Y, z + 20, 40, h * 0.86, 36);
   }
 
   const driftStone = own(
     weatherStone(new MeshStandardMaterial({ color: 0x15171b, roughness: 0.9, metalness: 0.04, envMapIntensity: 0.3 }), FLOOR_Y),
   );
   const fragments: Mesh[] = [];
-  const fragCount = compact ? 3 : 8;
+  const fragCount = compact ? 2 : 5;
   for (let i = 0; i < fragCount; i += 1) {
-    const z = -60 - (i / fragCount) * reach * 0.62;
-    const x = Math.sign(Math.sin(i * 2.3)) * (46 + Math.abs(Math.sin(i * 2.3)) * 14);
-    const y = Math.cos(i * 1.7) * 26 + 34;
-    const s = 7 + Math.abs(Math.sin(i * 3.1)) * 9;
-    fragments.push(place(mid, shard, i % 4 === 0 ? darkGlass : driftStone, x, y, z, s, s * 2.6, s * 0.8, i * 0.7, i * 0.4));
+    const z = -80 - (i / fragCount) * reach * 0.5;
+    const x = Math.sign(Math.sin(i * 2.3 + 0.4)) * (52 + Math.abs(Math.sin(i * 1.7)) * 10);
+    const y = 18 + Math.cos(i * 1.1) * 16;
+    const s = 6 + Math.abs(Math.sin(i * 2.2)) * 6;
+    fragments.push(place(mid, shard, i % 3 === 0 ? darkGlass : driftStone, x, y, z, s, s * 2.1, s * 0.7, i * 0.5, i * 0.25));
   }
 
-  const endZ = -reach - 110;
-  const OPEN_W = 34;
-  const archSpring = FLOOR_Y + 74;
-  const WALL_W = 190;
-  const archFace = own(new RingGeometry(OPEN_W, 340, compact ? 48 : 128, 1, 0, Math.PI));
+  const endZ = -reach - 90;
+  const OPEN_W = 36;
+  const archSpring = FLOOR_Y + 78;
+  const WALL_W = 200;
+  const archFace = own(new RingGeometry(OPEN_W, 360, compact ? 48 : 128, 1, 0, Math.PI));
   const archWall = new Mesh(archFace, deepStone);
   archWall.position.set(0, archSpring, endZ);
   far.add(archWall);
   for (const s of [-1, 1]) {
-    place(far, block, deepStone, s * (OPEN_W + WALL_W) * 0.5, (FLOOR_Y + archSpring) * 0.5, endZ, WALL_W - OPEN_W, archSpring - FLOOR_Y, 30);
+    place(far, block, deepStone, s * (OPEN_W + WALL_W) * 0.5, (FLOOR_Y + archSpring) * 0.5, endZ, WALL_W - OPEN_W, archSpring - FLOOR_Y, 36);
   }
   const archRing = new Mesh(rib, stone);
-  archRing.position.set(0, archSpring, endZ + 14);
-  archRing.scale.set(OPEN_W + 2.4, OPEN_W + 2.4, 11);
+  archRing.position.set(0, archSpring, endZ + 12);
+  archRing.scale.set(OPEN_W + 2.2, OPEN_W + 2.2, 14);
   far.add(archRing);
 
-  const beaconMat = own(poolMaterial(CHAMPAGNE, 2.2));
+  const beaconMat = own(poolMaterial(CHAMPAGNE, 1.15));
   beaconMat.uniforms.uHaze!.value = 0;
+  baseIntensity.set(beaconMat, 1.15);
   (emitterRoles.beacon ??= []).push(beaconMat);
-  const beacon = place(far, sheet, beaconMat, 0, archSpring, endZ - 40, 1, 1, 1);
-  const haloMat = own(poolMaterial(CHAMPAGNE, 0.34));
-  haloMat.uniforms.uHaze!.value = 0;
-  (emitterRoles.beacon ??= []).push(haloMat);
-  const halo = place(far, sheet, haloMat, 0, archSpring, endZ - 96, 96, 96, 1);
-  halo.renderOrder = 1;
-
-  const windowMat = lit('window', softEmitter(0xd8b483, 0.7, 1.6));
-  for (let i = 0; i < (compact ? 4 : 16); i += 1) {
-    const z = -20 - i * (reach / (compact ? 4 : 16));
-    const side = i % 2 === 0 ? -1 : 1;
-    place(far, sheet, windowMat, side * 62, 8 + (i % 5) * 26, z, 4.5, 15, 1, side * Math.PI * 0.5);
-  }
+  const beacon = place(far, sheet, beaconMat, 0, archSpring, endZ - 28, 1, 1, 1);
 
   const dustPack = dustField(dust, reach);
   own({ dispose: () => dustPack.geometry.dispose() });
@@ -734,9 +724,14 @@ export function createCinematicWorld(quality: WorldQuality): CinematicWorld {
     bayOffset: CORRIDOR + 6,
     corridor: CORRIDOR,
     setGlow(value) {
-      sky.material.uniforms.uGlowGain!.value = 0.14 + value * 0.92;
-      beaconMat.uniforms.uIntensity!.value = 0.26 + value * 2.1;
-      haloMat.uniforms.uIntensity!.value = 0.05 + value * 0.34;
+      sky.material.uniforms.uGlowGain!.value = 0.1 + value * 0.72;
+      beaconMat.uniforms.uIntensity!.value = 0.16 + value * 1.15;
+    },
+    setRoleGain(role, value) {
+      for (const material of emitterRoles[role] ?? []) {
+        const base = baseIntensity.get(material) ?? 1;
+        material.uniforms.uIntensity!.value = base * value;
+      }
     },
     setHaze(density) {
       for (const material of emitters) material.uniforms.uHaze!.value = density;

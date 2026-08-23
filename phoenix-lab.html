@@ -6,13 +6,31 @@
     <title>Phoenix lab</title>
     <style>
       html,
+      body {
+        margin: 0;
+        background: #0a0c11;
+      }
+      html,
       body,
       #lab {
-        margin: 0;
         width: 100%;
+      }
+      body:not(.scroll) {
         height: 100%;
-        background: #0a0c11;
         overflow: hidden;
+      }
+      body:not(.scroll),
+      body:not(.scroll) #lab {
+        height: 100%;
+      }
+      body.scroll {
+        min-height: 720vh;
+      }
+      body.scroll #lab {
+        position: sticky;
+        top: 0;
+        height: 100vh;
+        pointer-events: none;
       }
     </style>
   </head>
@@ -22,8 +40,13 @@
       import { startPhoenixWorld } from '/src/renderers/chamber/phoenixWorld.ts';
       const params = new URLSearchParams(location.search);
       const t = Number(params.get('t'));
-      if (Number.isFinite(t)) window.__PHOENIX_TIME__ = t;
+      const scroll = params.get('scroll') === '1';
+      if (Number.isFinite(t) && !scroll) window.__PHOENIX_TIME__ = t;
       if (params.get('phoenix') === 'silhouette') window.__PHOENIX_SILHOUETTE__ = true;
+      if (scroll) {
+        document.body.classList.add('scroll');
+        document.body.setAttribute('data-chamber-film', '');
+      }
       const node = document.getElementById('lab');
       startPhoenixWorld(node, false, true, null);
     </script>

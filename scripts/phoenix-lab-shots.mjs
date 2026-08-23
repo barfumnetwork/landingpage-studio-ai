@@ -14,7 +14,7 @@ const sizes = (process.argv.length > 3 ? process.argv.slice(3) : ['1440x900', '3
 const origin = process.env.LAB_ORIGIN ?? 'http://127.0.0.1:5173';
 const beats = process.env.BEATS
   ? process.env.BEATS.split(',').map(Number)
-  : [0.05, 0.24, 0.44, 0.62, 0.76, 0.95];
+  : [0.0, 0.15, 0.35, 0.55, 0.75, 1.0];
 
 async function main() {
   mkdirSync(out, { recursive: true });

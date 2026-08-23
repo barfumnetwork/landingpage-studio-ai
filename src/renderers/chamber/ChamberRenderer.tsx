@@ -41,7 +41,7 @@ export default function ChamberRenderer({
   const links = NAV_ITEMS.filter((item) => isSectionEnabled(concept, item.section));
   const showNav = isSectionEnabled(concept, 'nav');
   const immersive = previewMode === 'fullscreen' || previewMode === 'site';
-  const showWorld = !reducedMotion && isWebGLAvailable();
+  const showWorld = isWebGLAvailable();
 
   return (
     <article
@@ -59,6 +59,7 @@ export default function ChamberRenderer({
               brandName=""
               immersive={immersive}
               environmentUrl={CAMPAIGN.chamber.architecture.jpg}
+              still={reducedMotion}
             />
           </Suspense>
         </div>

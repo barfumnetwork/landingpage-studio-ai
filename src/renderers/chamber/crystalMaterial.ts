@@ -92,17 +92,17 @@ void main() {
   split.g = textureCube(uEnv, refract(-v, n, 1.0 / uIor)).g;
   split.b = textureCube(uEnv, refract(-v, n, 1.0 / (uIor + uDispersion))).b;
 
-  vec3 glow = uRim * pow(fres, 0.9) * 0.46 * uRimGain;
-  glow += split * grazing * 0.6;
-  glow += uSheen * pow(grazing, 3.0) * 0.14;
+  vec3 glow = uRim * pow(fres, 1.6) * 0.18 * uRimGain;
+  glow += split * grazing * 0.28;
+  glow += uSheen * pow(grazing, 3.4) * 0.06;
 
-  float sKey = specular(n, v, uKey, 150.0) * 0.16 + specular(n, v, uKey, 26.0) * 0.05;
-  float sFill = specular(n, v, uFill, 90.0);
+  float sKey = specular(n, v, uKey, 90.0) * 0.06 + specular(n, v, uKey, 18.0) * 0.03;
+  float sFill = specular(n, v, uFill, 48.0);
   glow += uRim * sKey * uSpecGain;
-  glow += uSheen * sFill * 0.1 * uSpecGain;
+  glow += uSheen * sFill * 0.05 * uSpecGain;
 
   float grit = hash(floor(vLocal * 42.0 + uTime * 0.05));
-  glow += uRim * pow(fres, 2.0) * grit * 0.12;
+  glow += uRim * pow(fres, 2.6) * grit * 0.04;
 
   if (uFogDensity > 0.0) {
     float dist = length(cameraPosition - vWorld);
@@ -121,6 +121,7 @@ export interface CrystalMaterials {
   setEnv: (texture: CubeTexture | Texture | null) => void;
   setFog: (color: Color, density: number) => void;
   setMatte: (on: boolean) => void;
+  setLook: (envIntensity: number, rimGain: number, specGain: number) => void;
   update: (time: number) => void;
   dispose: () => void;
 }
@@ -129,19 +130,19 @@ export function createCrystalMaterials(look: CrystalLook = {}): CrystalMaterials
   const rim = look.rim ?? 0xe6cfa5;
 
   const body = new MeshPhysicalMaterial({
-    color: 0xdfe3e8,
+    color: 0xb8c0c8,
     metalness: 0,
-    roughness: look.roughness ?? 0.22,
+    roughness: look.roughness ?? 0.32,
     transmission: 1,
-    thickness: look.thickness ?? 0.6,
-    ior: look.ior ?? 1.54,
-    attenuationColor: new Color(look.attenuation ?? 0x2e3440),
-    attenuationDistance: look.attenuationDistance ?? 9,
-    specularColor: new Color(0xfff2da),
-    specularIntensity: 0.16,
-    clearcoat: 0.07,
-    clearcoatRoughness: 0.4,
-    envMapIntensity: look.envIntensity ?? 1.35,
+    thickness: look.thickness ?? 0.95,
+    ior: look.ior ?? 1.52,
+    attenuationColor: new Color(look.attenuation ?? 0x1c2228),
+    attenuationDistance: look.attenuationDistance ?? 5.2,
+    specularColor: new Color(0xe8dcc4),
+    specularIntensity: 0.07,
+    clearcoat: 0.03,
+    clearcoatRoughness: 0.55,
+    envMapIntensity: look.envIntensity ?? 0.72,
     side: FrontSide,
     transparent: false,
   });
@@ -152,10 +153,10 @@ export function createCrystalMaterials(look: CrystalLook = {}): CrystalMaterials
     uSheen: { value: new Color(look.sheen ?? 0x8299a0) },
     uKey: { value: new Vector3(-0.42, 0.78, 0.46).normalize() },
     uFill: { value: new Vector3(0.66, 0.2, -0.72).normalize() },
-    uIor: { value: look.ior ?? 1.54 },
-    uDispersion: { value: look.dispersion ?? 0.03 },
-    uRimGain: { value: look.rimGain ?? 0.92 },
-    uSpecGain: { value: look.specGain ?? 0.34 },
+    uIor: { value: look.ior ?? 1.52 },
+    uDispersion: { value: look.dispersion ?? 0.018 },
+    uRimGain: { value: look.rimGain ?? 0.42 },
+    uSpecGain: { value: look.specGain ?? 0.16 },
     uTime: { value: 0 },
     uMatte: { value: 0 },
     uFogColor: { value: new Color(0x2a2c34) },
@@ -187,10 +188,15 @@ export function createCrystalMaterials(look: CrystalLook = {}): CrystalMaterials
     setMatte(on) {
       uniforms.uMatte.value = on ? 1 : 0;
       body.transmission = on ? 0 : 1;
-      body.color.setHex(on ? 0xf4f4f4 : 0xdfe3e8);
-      body.roughness = on ? 1 : (look.roughness ?? 0.22);
-      body.clearcoat = on ? 0 : 0.07;
+      body.color.setHex(on ? 0xf4f4f4 : 0xb8c0c8);
+      body.roughness = on ? 1 : (look.roughness ?? 0.32);
+      body.clearcoat = on ? 0 : 0.03;
       body.needsUpdate = true;
+    },
+    setLook(envIntensity, rimGain, specGain) {
+      body.envMapIntensity = envIntensity;
+      uniforms.uRimGain.value = rimGain;
+      uniforms.uSpecGain.value = specGain;
     },
     update(time) {
       uniforms.uTime.value = time;

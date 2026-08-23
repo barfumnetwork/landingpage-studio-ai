@@ -19,7 +19,6 @@ import {
   LinearMipmapLinearFilter,
 } from 'three';
 import { createRendererRuntime, isDesktopPointer } from '../shared/createRendererRuntime';
-import { readScrollProgress } from '../shared/scrollProgress';
 import { buildPhoenixRig, loadPhoenixParts, type PhoenixRig } from './phoenixAsset';
 import { createCrystalMaterials } from './crystalMaterial';
 import { createBackLight, createChamberEnvironment, createCinematicWorld } from './cinematicWorld';
@@ -27,13 +26,17 @@ import {
   BEATS,
   createCameraTrack,
   fitDistance,
-  flightBank,
   orbitAngle,
   sampleFlight,
-  smoothDamp,
   type CameraSample,
-  type Damped,
 } from './cinematicCamera';
+import {
+  createCinematicState,
+  createMasterTimeline,
+  findFilmScroller,
+  findFilmTrigger,
+  type CinematicClock,
+} from './cinematicTimeline';
 import { createPostChain, type PostChain } from './postFx';
 import styles from './ChamberVoid.module.css';
 
@@ -117,17 +120,18 @@ export function startPhoenixWorld(
   const camera = new PerspectiveCamera(38, 1, 0.1, 900);
   camera.position.set(6, 2, 12);
 
-  const key = new DirectionalLight(0xf3e0ba, silhouette ? 0 : 3.2);
-  key.position.set(-9, 16, 8);
-  const fill = new DirectionalLight(0x93a2ac, silhouette ? 0 : 1.05);
-  fill.position.set(12, 3, -9);
-  const bounce = new DirectionalLight(0xc58a4b, silhouette ? 0 : 0.5);
-  bounce.position.set(2, -12, 4);
-  const back = new DirectionalLight(0xe8d3ab, silhouette ? 0 : 0.55);
-  back.position.set(10, 9, -7);
-  const hemi = new HemisphereLight(0x8a8780, 0x241d17, silhouette ? 0 : 0.42);
-  const ambient = new AmbientLight(0x2a251f, silhouette ? 0 : 0.22);
-  const rim = new DirectionalLight(0xe6cfa5, silhouette ? 0 : 2.2);
+  const key = new DirectionalLight(0xe8d4b0, silhouette ? 0 : 0.22);
+  key.position.set(-28, 42, 18);
+  const fill = new DirectionalLight(0x8a99a4, silhouette ? 0 : 0.1);
+  fill.position.set(36, 8, -22);
+  const bounce = new DirectionalLight(0xb88952, silhouette ? 0 : 0.04);
+  bounce.position.set(4, -22, 10);
+  const back = new DirectionalLight(0xd7c4a0, silhouette ? 0 : 0.05);
+  back.position.set(18, 16, -24);
+  const hemi = new HemisphereLight(0x7d8288, 0x1a1714, silhouette ? 0 : 0.16);
+  const ambient = new AmbientLight(0x222018, silhouette ? 0 : 0.06);
+  const rim = new DirectionalLight(0xd8c49a, silhouette ? 0 : 0.18);
+  rim.position.set(22, 18, -16);
   scene.add(key, fill, bounce, back, hemi, ambient, rim);
 
   const env = silhouette ? null : createChamberEnvironment(renderer);
@@ -156,17 +160,17 @@ export function startPhoenixWorld(
   if (cubeTarget) gl.track(cubeTarget);
 
   const crystal = createCrystalMaterials({
-    rim: 0xe6cfa5,
-    attenuation: 0x2e3440,
-    sheen: 0x8299a0,
-    ior: 1.54,
-    dispersion: 0.03,
-    attenuationDistance: 9,
-    thickness: 0.6,
-    roughness: 0.22,
-    envIntensity: compact ? 1.0 : 1.35,
-    rimGain: compact ? 0.78 : 0.92,
-    specGain: compact ? 0.3 : 0.34,
+    rim: 0xd8c49a,
+    attenuation: 0x1c2228,
+    sheen: 0x7d8d94,
+    ior: 1.52,
+    dispersion: 0.018,
+    attenuationDistance: 5.2,
+    thickness: 0.95,
+    roughness: 0.32,
+    envIntensity: compact ? 0.58 : 0.72,
+    rimGain: compact ? 0.32 : 0.42,
+    specGain: compact ? 0.12 : 0.16,
   });
   crystal.setMatte(silhouette);
   if (!silhouette) crystal.setFog(new Color(FOG_COLOR), hazeDensity);
@@ -228,8 +232,6 @@ export function startPhoenixWorld(
   const featherOrigin = new Vector3();
   const featherPos = new Vector3();
   const featherLocal = new Vector3();
-  const scrollState: Damped = { value: 0, velocity: 0 };
-  let scrollRaw = 0;
   let pointerX = 0;
   let pointerY = 0;
   let dampX = 0;
@@ -237,7 +239,23 @@ export function startPhoenixWorld(
   let lastWidth = 0;
   let lastHeight = 0;
   const allowPointer = isDesktopPointer();
-  const fixedScroll = compact ? 0.4 : still ? 0.4 : null;
+  const forcedTime = (() => {
+    if (typeof window === 'undefined') return null;
+    const forced = (window as Window & { __PHOENIX_TIME__?: number }).__PHOENIX_TIME__;
+    return typeof forced === 'number' ? forced : null;
+  })();
+  const clock: CinematicClock = createMasterTimeline({
+    trigger: findFilmTrigger(node),
+    scroller: findFilmScroller(node),
+    portrait,
+    still,
+    compact,
+    forced: forcedTime !== null,
+    state: createCinematicState(),
+  });
+  if (compact || still) clock.seek(0.38);
+  if (forcedTime !== null) clock.seek(forcedTime);
+  const cine = clock.state;
   const targetHeight = compact ? 10 : 14;
 
   interface Extent {
@@ -280,6 +298,11 @@ export function startPhoenixWorld(
       surfaces: world ? { floor: world.floor, sky: world.sky } : {},
       layers: world ? { near: world.near, mid: world.mid, far: world.far } : {},
       scene,
+      clock,
+    };
+    (window as Window & { __PHOENIX_CINE__?: unknown }).__PHOENIX_CINE__ = {
+      hasScrollTrigger: clock.hasScrollTrigger,
+      beats: BEATS,
     };
   }
 
@@ -359,9 +382,9 @@ export function startPhoenixWorld(
       post = createPostChain(renderer, scene, camera, {
         width,
         height,
-        bloom: portrait ? 0.42 : 0.5,
-        grain: portrait ? 0.022 : 0.028,
-        vignette: portrait ? 0.34 : 0.44,
+        bloom: portrait ? 0.26 : 0.3,
+        grain: portrait ? 0.018 : 0.022,
+        vignette: portrait ? 0.3 : 0.38,
         samples: portrait ? 2 : 4,
       });
       return;
@@ -380,7 +403,7 @@ export function startPhoenixWorld(
   }
 
   function featherFavour(time: number): number {
-    return smoothstep(0.56, 0.615, time) * (1 - smoothstep(0.665, 0.73, time));
+    return smoothstep(0.52, 0.58, time) * (1 - smoothstep(0.7, 0.8, time));
   }
 
   function fitCorners(
@@ -431,7 +454,7 @@ export function startPhoenixWorld(
       dist += (need + along - dist) * favour;
     }
 
-    dist = Math.min(Math.max(dist, 13), Math.max(birdRadius * 8, 28));
+    dist = Math.min(Math.max(dist, 14), Math.max(birdRadius * 7.4, 30));
     desired.copy(viewFwd).multiplyScalar(dist).add(subject);
     desired.x += dampX * birdRadius * 0.12;
     desired.y += dampY * birdRadius * 0.08;
@@ -490,13 +513,10 @@ export function startPhoenixWorld(
     dampX += (pointerX - dampX) * (1 - Math.exp(-2.2 * settle));
     dampY += (pointerY - dampY) * (1 - Math.exp(-2.2 * settle));
 
-    scrollRaw = fixedScroll ?? readScrollProgress(node);
     const forced = (window as Window & { __PHOENIX_TIME__?: number }).__PHOENIX_TIME__;
-    const time =
-      typeof forced === 'number'
-        ? forced
-        : (fixedScroll ?? smoothDamp(scrollState, scrollRaw, portrait ? 0.42 : 0.55, settle));
-    const speed = Math.min(1, Math.abs(scrollState.velocity));
+    if (typeof forced === 'number') clock.seek(forced);
+    const time = cine.time;
+    const snap = still || typeof forced === 'number';
 
     sampleFlight(time, flightPos);
     sampleFlight(Math.min(1, time + 0.012), flightAhead);
@@ -524,13 +544,13 @@ export function startPhoenixWorld(
     rig.root.position.y += bob;
     tmp.copy(rig.root.position).sub(heading);
     rig.root.lookAt(tmp);
-    const bank = flightBank(time) - heading.x * 0.35 + Math.sin(elapsed * 0.31) * 0.04;
+    const bank = cine.bank - heading.x * 0.22 + Math.sin(elapsed * 0.28) * 0.025;
     rig.root.rotateZ(bank);
     poseWings(rig, elapsed, bank);
     rig.root.updateWorldMatrix(true, false);
 
-    const featherT = smoothstep(BEATS.feather, 0.7, time) * 0.74 + smoothstep(0.7, 1, time) * 0.26;
-    if (featherT > 0 && !featherDetached) {
+    const featherT = cine.featherT;
+    if (featherT > 0.02 && !featherDetached) {
       sampleFlight(BEATS.feather, featherOrigin);
       featherOrigin.add(featherLocal);
       scene.attach(rig.heroFeather);
@@ -539,21 +559,20 @@ export function startPhoenixWorld(
     }
     if (featherDetached) {
       const u = featherT;
-      const swing = Math.sin(u * Math.PI * 2.1) * 10 * (1 - u * 0.4);
-      const drift = (1 - Math.cos(u * Math.PI * 1.35)) * 13;
       featherWorld.set(
-        featherOrigin.x + swing,
-        featherOrigin.y - u * u * 58 + Math.sin(u * Math.PI) * 6,
-        featherOrigin.z + drift,
+        featherOrigin.x + Math.sin(u * Math.PI * 2) * 7.5 * (1 - u * 0.22),
+        featherOrigin.y + Math.sin(u * Math.PI) * 3.4 - u * 16,
+        featherOrigin.z - u * 18 + Math.sin(u * Math.PI) * 5,
       );
-      rig.heroFeather.position.lerp(featherWorld, typeof forced === 'number' ? 1 : 1 - Math.exp(-3.4 * settle));
+      if (snap) rig.heroFeather.position.copy(featherWorld);
+      else rig.heroFeather.position.lerp(featherWorld, 1 - Math.exp(-4.2 * settle));
       featherPos.copy(rig.heroFeather.position);
       rig.heroFeather.rotation.set(
-        0.5 + Math.sin(elapsed * 0.9 + u * 6.0) * 0.24,
-        u * Math.PI * 8,
-        Math.sin(u * Math.PI * 5.2) * 0.62 * (1 - u * 0.4),
+        0.35 + Math.sin(u * Math.PI) * 0.18,
+        u * Math.PI * 2,
+        Math.sin(u * Math.PI * 2) * 0.28 * (1 - u * 0.35),
       );
-      featherGrow = 1 + smoothstep(0, 0.12, u) * 2;
+      featherGrow = 1 + u * 0.12;
       rig.heroFeather.scale.copy(featherScale).multiplyScalar(featherGrow);
       rig.heroFeather.updateWorldMatrix(false, false);
     }
@@ -573,44 +592,56 @@ export function startPhoenixWorld(
       camera.updateProjectionMatrix();
     }
 
-    if (still || frame < 3 || typeof forced === 'number') {
+    if (snap || frame < 3) {
       camera.position.copy(desired);
     } else {
-      camera.position.lerp(desired, 1 - Math.exp(-4.2 * settle));
+      camera.position.lerp(desired, 1 - Math.exp(-7.2 * settle));
     }
     prevQuat.copy(camera.quaternion);
     camera.up.set(Math.sin(shot.roll), Math.cos(shot.roll), 0);
     camera.lookAt(lookTarget);
     nextQuat.copy(camera.quaternion);
-    camera.quaternion
-      .copy(prevQuat)
-      .slerp(nextQuat, still || typeof forced === 'number' ? 1 : 1 - Math.exp(-6.5 * settle));
+    camera.quaternion.copy(prevQuat).slerp(nextQuat, snap ? 1 : 1 - Math.exp(-8.4 * settle));
 
     const lit = featherDetached ? featherFavour(time) : 0;
-    tmp.copy(rig.root.position).lerp(featherPos, lit);
+    tmp.copy(rig.root.position).lerp(featherPos, lit * 0.35);
     rim.target.position.copy(tmp);
     rim.target.updateMatrixWorld();
-    tmp.sub(camera.position).normalize();
-    rim.position.copy(rim.target.position).addScaledVector(tmp, 24);
-    rim.position.y += 8;
-    rim.intensity = 1.8 + speed * 0.6 + smoothstep(0.82, 1, time) * 1.6;
-    key.intensity = 1.9 + smoothstep(0.68, 1, time) * 1.1;
+    tmp.copy(rim.target.position).sub(camera.position).normalize();
+    rim.position.copy(rim.target.position).addScaledVector(tmp, -18);
+    rim.position.y += 14;
+    key.intensity = cine.keyIntensity;
+    fill.intensity = cine.fillIntensity;
+    bounce.intensity = cine.bounceIntensity;
+    back.intensity = cine.backIntensity;
+    hemi.intensity = cine.hemiIntensity;
+    ambient.intensity = cine.ambientIntensity;
+    rim.intensity = cine.rimIntensity;
+    crystal.setLook(
+      cine.envSweep,
+      (compact ? 0.32 : 0.42) + lit * 0.18,
+      (compact ? 0.12 : 0.16) + lit * 0.08,
+    );
 
     if (backLight) {
       tmp.copy(rig.root.position).sub(camera.position).normalize();
-      backLight.mesh.position.copy(rig.root.position).addScaledVector(tmp, birdRadius * 4.5);
+      backLight.mesh.position.copy(rig.root.position).addScaledVector(tmp, birdRadius * 5.2);
       backLight.mesh.quaternion.copy(camera.quaternion);
-      const spread = birdRadius * (9 + smoothstep(0.6, 1, time) * 5);
+      const spread = birdRadius * (8 + cine.worldGlow * 4);
       backLight.mesh.scale.set(spread, spread, 1);
-      backLight.setIntensity(0.075 + smoothstep(0.1, 0.45, time) * 0.05 + smoothstep(0.7, 1, time) * 0.06);
+      backLight.setIntensity(0.03 + cine.worldGlow * 0.05);
     }
 
     if (world) {
       world.update(elapsed, camera.position);
-      world.setGlow(smoothstep(0.58, 1, time));
-      world.near.position.x = -dampX * 1.4;
-      world.mid.position.x = -dampX * 0.5;
-      world.beacon.scale.setScalar(16 + smoothstep(0.6, 1, time) * 22);
+      world.setGlow(cine.worldGlow);
+      world.setRoleGain('shaft', cine.shaftGain);
+      world.setRoleGain('pool', cine.poolGain);
+      world.setRoleGain('clerestory', cine.clerestoryGain);
+      world.setRoleGain('floorline', 0.35 + cine.worldGlow * 0.4);
+      world.near.position.x = -dampX * 0.8;
+      world.mid.position.x = -dampX * 0.28;
+      world.beacon.scale.setScalar(22 + cine.worldGlow * 28);
     }
 
     crystal.update(elapsed);
@@ -626,7 +657,7 @@ export function startPhoenixWorld(
       envReady = true;
     }
 
-    if (post) post.setBloom((portrait ? 0.42 : 0.5) + smoothstep(0.72, 1, time) * 0.3);
+    if (post) post.setBloom(cine.bloom);
     measureFrame(time);
     if (post) post.render(dt);
     else renderer.render(scene, camera);
@@ -641,6 +672,7 @@ export function startPhoenixWorld(
 
   return () => {
     disposed = true;
+    clock.kill();
     if (raf) window.cancelAnimationFrame(raf);
     node.removeEventListener('pointermove', onPointer);
     if (silhouette) {

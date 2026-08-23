@@ -58,9 +58,8 @@ export function StructuralPreview({
   const live =
     liveWebGL &&
     loadMedia &&
-    !reduced &&
     isWebGLAvailable() &&
-    (concept.id === 'chamber' || concept.id === 'signal');
+    (concept.id === 'chamber' || (!reduced && concept.id === 'signal'));
 
   return (
     <div
@@ -80,6 +79,7 @@ export function StructuralPreview({
                 mediaUrl={hero?.kind === 'video' ? null : heroUrl}
                 mediaKind={hero && hero.kind !== 'video' ? 'image' : null}
                 compact
+                still={reduced}
                 environmentUrl={CAMPAIGN.chamber.architecture.jpg}
               />
             </Suspense>
