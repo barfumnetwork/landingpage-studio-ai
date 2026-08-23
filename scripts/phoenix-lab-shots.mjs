@@ -34,7 +34,9 @@ async function main() {
     const page = await browser.newPage({ viewport: size });
     page.on('pageerror', (e) => errors.push(String(e)));
     page.on('console', (m) => {
-      if (m.type() === 'error') errors.push(m.text());
+      const text = m.text();
+      if (m.type() === 'error') errors.push(text);
+      if (text.includes('[phoenix]')) console.log(text);
     });
     for (const t of beats) {
       await page.goto(`${origin}/phoenix-lab.html?t=${t}`, { waitUntil: 'networkidle' });

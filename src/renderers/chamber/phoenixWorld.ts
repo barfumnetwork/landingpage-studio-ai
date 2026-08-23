@@ -336,9 +336,9 @@ export function startPhoenixWorld(
       rig = buildPhoenixRig(parts, crystal.body, silhouette ? null : crystal.edge, targetHeight);
       scene.add(rig.root);
       rig.root.updateWorldMatrix(true, true);
-      bounds.setFromObject(rig.root);
+      bounds.copy(parts.box);
       bounds.getBoundingSphere(boundsSphere);
-      birdRadius = boundsSphere.radius * 0.92;
+      birdRadius = boundsSphere.radius * rig.root.scale.x * 0.92;
       for (let i = 0; i < 8; i += 1) {
         hull[i]!.set(
           i & 1 ? bounds.max.x : bounds.min.x,
@@ -431,7 +431,7 @@ export function startPhoenixWorld(
       dist += (need + along - dist) * favour;
     }
 
-    dist = Math.max(dist, 13);
+    dist = Math.min(Math.max(dist, 13), Math.max(birdRadius * 8, 28));
     desired.copy(viewFwd).multiplyScalar(dist).add(subject);
     desired.x += dampX * birdRadius * 0.12;
     desired.y += dampY * birdRadius * 0.08;
@@ -531,7 +531,6 @@ export function startPhoenixWorld(
 
     const featherT = smoothstep(BEATS.feather, 0.7, time) * 0.74 + smoothstep(0.7, 1, time) * 0.26;
     if (featherT > 0 && !featherDetached) {
-      rig.heroFeather.updateWorldMatrix(true, false);
       sampleFlight(BEATS.feather, featherOrigin);
       featherOrigin.add(featherLocal);
       scene.attach(rig.heroFeather);

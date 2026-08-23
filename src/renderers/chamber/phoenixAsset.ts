@@ -44,13 +44,14 @@ export interface PhoenixRig {
 }
 
 const HERO = landmarks.hero_feather;
-const HERO_CENTER = new Vector3(HERO.center[0], HERO.center[1], HERO.center[2]);
+/** Authored in the file's Z-up frame. Converted to Y-up to match glTF. */
+const HERO_CENTER = new Vector3(HERO.center[0], HERO.center[2], -HERO.center[1]);
 const HERO_TIP = new Vector3(
   HERO.tip?.[0] ?? HERO.center[0],
-  HERO.tip?.[1] ?? HERO.center[1],
   HERO.tip?.[2] ?? HERO.center[2],
+  -(HERO.tip?.[1] ?? HERO.center[1]),
 );
-const HERO_REACH = HERO.radius * 1.35;
+const HERO_REACH = HERO.radius * 1.55;
 
 type Island = {
   geometry: BufferGeometry;
@@ -180,14 +181,6 @@ function mergeGeometries(list: BufferGeometry[]): BufferGeometry {
   return merged;
 }
 
-function applyYUp(geometry: BufferGeometry): BufferGeometry {
-  geometry.rotateX(-Math.PI / 2);
-  geometry.computeBoundingBox();
-  geometry.computeBoundingSphere();
-  geometry.computeVertexNormals();
-  return geometry;
-}
-
 function collectMesh(root: Group): BufferGeometry | null {
   const found: BufferGeometry[] = [];
   root.updateWorldMatrix(true, true);
@@ -216,8 +209,15 @@ export function loadPhoenixParts(): Promise<PhoenixParts> {
           reject(new Error('phoenix GLB has no mesh'));
           return;
         }
-        // Landmarks are authored in the file's Z-up frame. Classify before the
-        // engine rotation so the hero primary is the island the generator named.
+        source.computeBoundingBox();
+        const srcSize = new Vector3();
+        source.boundingBox?.getSize(srcSize);
+        // Blender's glTF exporter already rotates Z-up into Y-up. A second
+        // turn would lay the bird on its side and send every landmark into
+        // empty air — which is how the hero primary used to come out as
+        // whichever leftover island the fallback grabbed.
+        const alreadyYUp = srcSize.y > srcSize.z * 1.1;
+        if (!alreadyYUp) source.rotateX(-Math.PI / 2);
         const islands = splitIslands(source);
         source.dispose();
         if (!islands.length) {
@@ -259,11 +259,24 @@ export function loadPhoenixParts(): Promise<PhoenixParts> {
           else body.push(island.geometry);
         }
 
-        const heroGeo = applyYUp(hero!.geometry.clone());
+        const orient = (geo: BufferGeometry): BufferGeometry => {
+          geo.computeBoundingBox();
+          geo.computeBoundingSphere();
+          return geo;
+        };
+        const heroGeo = orient(hero!.geometry.clone());
+        const heroSpan = Math.hypot(
+          hero!.max.x - hero!.min.x,
+          hero!.max.y - hero!.min.y,
+          hero!.max.z - hero!.min.z,
+        );
+        console.info(
+          `[phoenix] islands=${String(islands.length)} yUp=${String(alreadyYUp)} heroSpan=${heroSpan.toFixed(3)} heroScore=${heroScore.toFixed(3)}`,
+        );
         const parts: PhoenixParts = {
-          body: applyYUp(mergeGeometries(body.length ? body : [islands[0]!.geometry])),
-          leftWing: applyYUp(mergeGeometries(left.length ? left : [islands[0]!.geometry])),
-          rightWing: applyYUp(mergeGeometries(right.length ? right : [islands[0]!.geometry])),
+          body: orient(mergeGeometries(body.length ? body : [islands[0]!.geometry])),
+          leftWing: orient(mergeGeometries(left.length ? left : [islands[0]!.geometry])),
+          rightWing: orient(mergeGeometries(right.length ? right : [islands[0]!.geometry])),
           heroFeather: heroGeo,
           box: new Box3(),
           featherBox: heroGeo.boundingBox?.clone() ?? new Box3(),
@@ -311,6 +324,17 @@ export function buildPhoenixRig(
   layer(parts.leftWing, body, edge, leftWing);
   layer(parts.rightWing, body, edge, rightWing);
   layer(parts.heroFeather, body, edge, heroFeather);
+
+  // Sit the hero group on the feather's own centre so detach, fall and
+  // framing all talk about the same point. The geometry is authored out on
+  // the wing; leaving the group at the origin made getWorldPosition report
+  // the bird's chest.
+  const featherCenter = new Vector3();
+  parts.featherBox.getCenter(featherCenter);
+  parts.heroFeather.translate(-featherCenter.x, -featherCenter.y, -featherCenter.z);
+  parts.heroFeather.computeBoundingBox();
+  parts.featherBox.copy(parts.heroFeather.boundingBox ?? parts.featherBox);
+  heroFeather.position.copy(featherCenter);
 
   const raw = parts.box.getSize(new Vector3());
   const scale = targetHeight / Math.max(raw.y, 0.001);
