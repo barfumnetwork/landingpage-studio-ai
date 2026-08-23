@@ -182,7 +182,7 @@ export function startPhoenixWorld(
     attenuationDistance: 6.5,
     thickness: 0.28,
     roughness: 0.1,
-    envIntensity: compact ? 0.58 : 0.68,
+    envIntensity: compact ? 0.66 : 0.78,
     rimGain: compact ? 0.22 : 0.28,
     specGain: compact ? 0.06 : 0.08,
   });
@@ -583,7 +583,7 @@ export function startPhoenixWorld(
     if (featherDetached) {
       const u = featherT;
       featherWorld.set(
-        featherOrigin.x + Math.sin(u * Math.PI * 2) * 5.4 * (1 - u * 0.16) - u * 5.2,
+        featherOrigin.x + Math.sin(u * Math.PI * 2) * 4.4 * (1 - u * 0.16) - u * 2.6,
         featherOrigin.y + Math.sin(u * Math.PI) * 1.6 - u * 3.2,
         featherOrigin.z + u * 16 + Math.sin(u * Math.PI) * 2.4,
       );
@@ -595,7 +595,7 @@ export function startPhoenixWorld(
         u * Math.PI * 2,
         Math.sin(u * Math.PI * 2) * 0.28 * (1 - u * 0.35),
       );
-      featherGrow = 1.42 + u * 0.28;
+      featherGrow = 1.7 + u * 0.35;
       rig.heroFeather.scale.copy(featherScale).multiplyScalar(featherGrow);
       rig.heroFeather.updateWorldMatrix(false, false);
     }

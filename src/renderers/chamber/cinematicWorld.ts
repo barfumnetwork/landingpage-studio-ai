@@ -561,7 +561,7 @@ export function createCinematicWorld(quality: WorldQuality): CinematicWorld {
   const windowMat = lit('window', softEmitter(0xd4b07a, 0.62, 1.4));
   const aperture = own(
     new MeshBasicMaterial({
-      color: new Color(0xc4a06a).multiplyScalar(0.55),
+      color: new Color(0xd4b07a).multiplyScalar(0.72),
       toneMapped: true,
       side: DoubleSide,
       depthWrite: false,
@@ -718,9 +718,10 @@ export function createCinematicWorld(quality: WorldQuality): CinematicWorld {
         { x: 11, y: 14, z: -148, w: 9, h: 32 },
       ]
     : [
-        { x: -13, y: 16, z: -78, w: 12, h: 46 },
+        { x: -5, y: 12, z: -96, w: 14, h: 42 },
         { x: 12, y: 18, z: -168, w: 11, h: 40 },
-        { x: -15, y: 20, z: -228, w: 13, h: 50 },
+        { x: -8, y: 16, z: -200, w: 12, h: 38 },
+        { x: -15, y: 20, z: -236, w: 12, h: 46 },
         { x: 13, y: 22, z: -272, w: 11, h: 42 },
       ];
   for (const nave of naves) {
