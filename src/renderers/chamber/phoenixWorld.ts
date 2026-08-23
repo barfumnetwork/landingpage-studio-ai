@@ -109,7 +109,7 @@ export function startPhoenixWorld(
   renderer.toneMappingExposure = silhouette || still ? targetExposure : 0;
   renderer.transmissionResolutionScale = compact ? 0.45 : portrait ? 0.6 : 0.75;
 
-  const hazeDensity = compact ? 0.0045 : portrait ? 0.002 : 0.0016;
+  const hazeDensity = compact ? 0.004 : portrait ? 0.0016 : 0.0012;
 
   const scene = new Scene();
   if (silhouette) {
@@ -583,9 +583,9 @@ export function startPhoenixWorld(
     if (featherDetached) {
       const u = featherT;
       featherWorld.set(
-        featherOrigin.x + Math.sin(u * Math.PI * 2) * 3.4 * (1 - u * 0.12) - u * 1.2,
-        featherOrigin.y + Math.sin(u * Math.PI) * 1.1 - u * 1.4,
-        featherOrigin.z + u * 12 + Math.sin(u * Math.PI) * 1.8,
+        featherOrigin.x + Math.sin(u * Math.PI * 2) * 2.6 * (1 - u * 0.1) + (portrait ? 2.4 : -0.4),
+        featherOrigin.y + Math.sin(u * Math.PI) * 0.9 - u * 0.8,
+        featherOrigin.z + u * 10 + Math.sin(u * Math.PI) * 1.4,
       );
       if (snap) rig.heroFeather.position.copy(featherWorld);
       else rig.heroFeather.position.lerp(featherWorld, 1 - Math.exp(-4.2 * settle));
