@@ -86,31 +86,28 @@ void main() {
   vec3 refl = textureCube(uEnv, reflect(-v, n)).rgb;
 
   vec2 uv = gl_FragCoord.xy / max(uRes, vec2(1.0));
-  float bend = (0.016 + grazing * 0.028) * (1.15 + (1.0 - facing) * 0.4);
+  float bend = (0.038 + grazing * 0.055) * (1.2 + (1.0 - facing) * 0.55);
   vec2 offset = n.xy * bend;
   vec3 screen;
-  screen.r = texture2D(uScene, clamp(uv + offset * 1.06, 0.0, 1.0)).r;
+  screen.r = texture2D(uScene, clamp(uv + offset * 1.1, 0.0, 1.0)).r;
   screen.g = texture2D(uScene, clamp(uv + offset, 0.0, 1.0)).g;
-  screen.b = texture2D(uScene, clamp(uv + offset * 0.95, 0.0, 1.0)).b;
+  screen.b = texture2D(uScene, clamp(uv + offset * 0.9, 0.0, 1.0)).b;
   vec3 split = mix(cubeRefr, screen, uHasScene);
 
-  float core = exp(-20.0 * vLocal.x * vLocal.x);
-  float wing = smoothstep(0.1, 0.36, abs(vLocal.x));
+  float core = exp(-22.0 * vLocal.x * vLocal.x);
+  float wing = smoothstep(0.09, 0.34, abs(vLocal.x));
   float sheet = max(wing, 1.0 - core);
-  float path = mix(uThickness * 0.03, uThickness * 3.8, core * facing);
-  vec3 beer = exp(-uAbsorb * (path * uAtten * 3.2));
-  float luma = dot(split, vec3(0.3, 0.5, 0.2));
-  float window = smoothstep(0.18, 0.55, luma);
-  vec3 smoked = split * beer * vec3(0.55, 0.5, 0.42);
-  vec3 transmit = mix(smoked, split * beer * vec3(0.82, 0.72, 0.56), window);
-  vec3 interior = uAbsorb * (0.03 + core * facing * 0.12);
+  float path = mix(uThickness * 0.04, uThickness * 3.6, core * facing);
+  vec3 beer = exp(-uAbsorb * (path * uAtten * 3.4));
+  vec3 transmit = split * beer * vec3(0.46, 0.42, 0.36);
+  vec3 interior = uAbsorb * (0.028 + core * facing * 0.11);
 
-  float glass = mix(0.7, 0.1, core * facing);
-  glass = mix(glass, 0.88, window * sheet);
-  vec3 color = mix(interior, transmit * uEnvGain, clamp(glass, 0.08, 0.9));
-  color += refl * fres * 0.01 * uEnvGain;
-  color += uRim * pow(fres, 3.0) * 0.055 * uRimGain;
-  color += uSheen * pow(grazing, 3.8) * 0.016;
+  float glass = mix(0.64, 0.08, core * facing);
+  glass = mix(glass, 0.72, sheet * (0.55 + grazing * 0.35));
+  vec3 color = mix(interior, transmit * uEnvGain, clamp(glass, 0.07, 0.76));
+  color += refl * fres * 0.014 * uEnvGain;
+  color += uRim * pow(fres, 3.2) * 0.05 * uRimGain;
+  color += uSheen * pow(grazing, 4.0) * 0.012;
 
   if (uFogDensity > 0.0) {
     float dist = length(cameraPosition - vWorld);

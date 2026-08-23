@@ -182,7 +182,7 @@ export function startPhoenixWorld(
     attenuationDistance: 6.5,
     thickness: 0.28,
     roughness: 0.1,
-    envIntensity: compact ? 0.66 : 0.78,
+    envIntensity: compact ? 0.7 : 0.82,
     rimGain: compact ? 0.22 : 0.28,
     specGain: compact ? 0.06 : 0.08,
   });
@@ -463,11 +463,11 @@ export function startPhoenixWorld(
 
     const favour = featherDetached ? featherFavour(time) : 0;
     if (favour > 0.01) {
-      subject.lerp(featherPos, favour * 0.58);
+      subject.lerp(featherPos, favour * 0.34);
       loadFeatherHull(rigRef);
       const need = fitCorners(featherHull, rigRef.heroFeather, featherPos, widthCap, heightCap * 0.72, vTan, hTan);
       const along = towards.copy(featherPos).sub(subject).dot(viewFwd);
-      dist += (need + along - dist) * favour * 0.52;
+      dist += (need + along - dist) * favour * 0.28;
     }
 
     dist = Math.min(Math.max(dist, 16), Math.max(birdRadius * 8.5, 34));
@@ -583,9 +583,9 @@ export function startPhoenixWorld(
     if (featherDetached) {
       const u = featherT;
       featherWorld.set(
-        featherOrigin.x + Math.sin(u * Math.PI * 2) * 4.2 * (1 - u * 0.16) - u * 2.2,
-        featherOrigin.y + Math.sin(u * Math.PI) * 1.6 - u * 2.4,
-        featherOrigin.z + u * 20 + Math.sin(u * Math.PI) * 2.4,
+        featherOrigin.x + Math.sin(u * Math.PI * 2) * 3.4 * (1 - u * 0.12) - u * 1.2,
+        featherOrigin.y + Math.sin(u * Math.PI) * 1.1 - u * 1.4,
+        featherOrigin.z + u * 12 + Math.sin(u * Math.PI) * 1.8,
       );
       if (snap) rig.heroFeather.position.copy(featherWorld);
       else rig.heroFeather.position.lerp(featherWorld, 1 - Math.exp(-4.2 * settle));
@@ -595,7 +595,7 @@ export function startPhoenixWorld(
         u * Math.PI * 2,
         Math.sin(u * Math.PI * 2) * 0.28 * (1 - u * 0.35),
       );
-      featherGrow = 1.58 + u * 0.22;
+      featherGrow = 1.82 + u * 0.18;
       rig.heroFeather.scale.copy(featherScale).multiplyScalar(featherGrow);
       rig.heroFeather.updateWorldMatrix(false, false);
     }
@@ -673,8 +673,8 @@ export function startPhoenixWorld(
       world.setRoleGain('shaft', cine.shaftGain);
       world.setRoleGain('pool', cine.poolGain);
       world.setRoleGain('clerestory', cine.clerestoryGain);
-      world.setRoleGain('window', 0.95 + cine.shaftGain * 0.55);
-      world.setRoleGain('seam', 0.55 + cine.clerestoryGain * 0.4);
+      world.setRoleGain('window', 0.35 + cine.shaftGain * 0.25);
+      world.setRoleGain('seam', 0.22 + cine.clerestoryGain * 0.18);
       world.setRoleGain('floorline', 0.2 + cine.worldGlow * 0.25);
       world.near.position.x = -dampX * 0.8;
       world.mid.position.x = -dampX * 0.28;

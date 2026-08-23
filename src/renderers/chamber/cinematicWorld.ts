@@ -51,11 +51,12 @@ export interface CinematicWorld {
 }
 
 const CHARCOAL = 0x100e0c;
-const STONE = 0x534c44;
-const DEEP_STONE = 0x2a2622;
+const STONE = 0x3f3a34;
+const DEEP_STONE = 0x1c1916;
 const CHAMPAGNE = 0xe6cfa5;
 const COOL = 0x8299a0;
-const HAZE = 0x5c6673;
+const HAZE = 0x4a5160;
+const INNER_WARM = 0x7a6248;
 
 const CORRIDOR = 42;
 const FLOOR_Y = -46;
@@ -262,6 +263,70 @@ function weatherStone(
   };
   material.customProgramCacheKey = () => `weathered-stone-${fadeKey}-${paveKey}`;
   return material;
+}
+
+type PlaceFn = (
+  parent: Group,
+  geometry: BufferGeometry,
+  material: Material,
+  x: number,
+  y: number,
+  z: number,
+  sx: number,
+  sy: number,
+  sz: number,
+  ry?: number,
+  rz?: number,
+) => Mesh;
+
+/**
+ * A physically framed architectural opening. Light lives on the far wall of
+ * a recessed room. Mullions give the crystal something to warp.
+ */
+function framedGallery(
+  parent: Group,
+  place: PlaceFn,
+  geo: { block: BufferGeometry; slab: BufferGeometry },
+  mats: { stone: Material; deep: Material; inner: Material },
+  spec: {
+    x: number;
+    y: number;
+    z: number;
+    w: number;
+    h: number;
+    depth: number;
+    into: 1 | -1;
+    mullions?: number;
+  },
+): void {
+  const { x, y, z, w, h, depth, into } = spec;
+  const bars = spec.mullions ?? 3;
+  const jamb = Math.max(2.4, w * 0.16);
+  const head = Math.max(2.8, h * 0.1);
+  const sill = Math.max(1.8, h * 0.06);
+  const thick = 5.2;
+  const back = z + into * depth;
+  const reveal = z + into * 1.6;
+
+  place(parent, geo.block, mats.deep, x - (w + jamb) * 0.5, y, z, jamb, h + head + sill, thick);
+  place(parent, geo.block, mats.deep, x + (w + jamb) * 0.5, y, z, jamb, h + head + sill, thick);
+  place(parent, geo.block, mats.stone, x, y + (h + head) * 0.5, z, w + jamb * 2.1, head, thick * 1.08);
+  place(parent, geo.block, mats.deep, x, y - (h + sill) * 0.5, z, w + jamb * 2.05, sill, thick * 1.04);
+
+  place(parent, geo.slab, mats.deep, x - w * 0.42, y, (z + back) * 0.5, 1.1, h * 0.96, depth);
+  place(parent, geo.slab, mats.deep, x + w * 0.42, y, (z + back) * 0.5, 1.1, h * 0.96, depth);
+  place(parent, geo.slab, mats.stone, x, y + h * 0.46, (z + back) * 0.5, w * 0.92, 1.2, depth);
+  place(parent, geo.slab, mats.deep, x, y - h * 0.46, (z + back) * 0.5, w * 0.92, 1.1, depth);
+
+  place(parent, geo.block, mats.inner, x, y, back, w * 0.98, h * 0.98, 1.4);
+  place(parent, geo.block, mats.deep, x - w * 0.18, y - h * 0.08, back - into * 2.4, w * 0.22, h * 0.55, 2.2);
+
+  const span = w * 0.72;
+  for (let i = 0; i < bars; i += 1) {
+    const u = bars === 1 ? 0 : i / (bars - 1) - 0.5;
+    place(parent, geo.slab, mats.deep, x + u * span, y + h * 0.02, reveal, 0.55, h * 0.86, 0.7);
+  }
+  place(parent, geo.slab, mats.deep, x, y + h * 0.16, reveal, w * 0.78, 0.5, 0.7);
 }
 
 function skyDome(): { mesh: Mesh; geometry: BufferGeometry; material: ShaderMaterial } {
@@ -516,6 +581,16 @@ export function createCinematicWorld(quality: WorldQuality): CinematicWorld {
       depthWrite: false,
     }),
   );
+  const innerWarm = own(
+    new MeshStandardMaterial({
+      color: INNER_WARM,
+      roughness: 0.68,
+      metalness: 0.04,
+      envMapIntensity: 0.35,
+      emissive: new Color(0x8a6840),
+      emissiveIntensity: 0.38,
+    }),
+  );
 
   const block = own(new RoundedBoxGeometry(1, 1, 1, 1, 0.012));
   const slab = own(new RoundedBoxGeometry(1, 1, 1, 1, 0.03));
@@ -550,33 +625,14 @@ export function createCinematicWorld(quality: WorldQuality): CinematicWorld {
   own(sky.material);
   far.add(sky.mesh);
 
-  const edgeLight = lit('clerestory', softEmitter(CHAMPAGNE, 0.48, 3.8));
-  const floorLight = lit('floorline', softEmitter(CHAMPAGNE, 0.08, 3.6));
-  const seamWarm = lit('seam', softEmitter(CHAMPAGNE, 0.28, 2.6));
-  const seamCool = lit('seam', softEmitter(COOL, 0.2, 2.6));
-  const shaftWarm = lit('shaft', shaftMaterial(CHAMPAGNE, 0.2));
+  const edgeLight = lit('clerestory', softEmitter(CHAMPAGNE, 0.28, 3.8));
+  const floorLight = lit('floorline', softEmitter(CHAMPAGNE, 0.06, 3.6));
+  lit('seam', softEmitter(CHAMPAGNE, 0.12, 2.6));
+  const shaftWarm = lit('shaft', shaftMaterial(CHAMPAGNE, 0.12));
   const shaftCool = lit('shaft', shaftMaterial(COOL, 0.14));
   const poolWarm = lit('pool', poolMaterial(CHAMPAGNE, 0.07));
   const poolCool = lit('pool', poolMaterial(COOL, 0.04));
-  const windowMat = lit('window', softEmitter(0xd4b07a, 0.62, 1.4));
-  const aperture = own(
-    new MeshBasicMaterial({
-      color: new Color(0xd4b07a).multiplyScalar(0.72),
-      toneMapped: true,
-      side: DoubleSide,
-      depthWrite: true,
-      transparent: false,
-    }),
-  );
-  const apertureCool = own(
-    new MeshBasicMaterial({
-      color: new Color(0x8a9aa4).multiplyScalar(0.55),
-      toneMapped: true,
-      side: DoubleSide,
-      depthWrite: true,
-      transparent: false,
-    }),
-  );
+  const windowMat = lit('window', softEmitter(0xc4a06a, 0.28, 1.8));
 
   const floor = place(far, sheet, polished, 0, FLOOR_Y, -reach * 0.45, 320, reach * 1.6, 1);
   floor.rotation.x = -Math.PI / 2;
@@ -625,19 +681,7 @@ export function createCinematicWorld(quality: WorldQuality): CinematicWorld {
       } else {
         place(mid, block, deepStone, s * (open + 18), FLOOR_Y + 52 * tall, bay.z - 22, 14, 96 * tall, 28);
       }
-      const slot = place(
-        mid,
-        sheet,
-        i % 2 === 1 ? seamCool : seamWarm,
-        s * (open + 8),
-        FLOOR_Y + 34,
-        bay.z - 20,
-        22,
-        48,
-        1,
-        s * Math.PI * 0.5,
-      );
-      slot.renderOrder = 2;
+      place(mid, block, deepStone, s * (open + 8), FLOOR_Y + 28, bay.z - 14, 10, 56, 8);
       bays.push(new Vector3(s * (open - 14), FLOOR_Y + 46, bay.z - 16));
     }
 
@@ -648,11 +692,11 @@ export function createCinematicWorld(quality: WorldQuality): CinematicWorld {
     mid.add(arc);
 
     if (bay.kind === 'window' || bay.kind === 'crossing') {
-      const glow = place(mid, sheet, edgeLight, 0, LINTEL_Y + (bay.kind === 'crossing' ? 28 : 10), bay.z - 8, open * 1.15, bay.kind === 'crossing' ? 22 : 11, 1);
-      glow.renderOrder = 2;
+      const glow = place(mid, sheet, edgeLight, 0, LINTEL_Y + (bay.kind === 'crossing' ? 18 : 8), bay.z - 8, open * 0.72, bay.kind === 'crossing' ? 8 : 5, 1);
+      glow.renderOrder = 1;
       for (const s of [-1, 1] as const) {
-        const win = place(mid, sheet, windowMat, s * (open + 2), 10 + (i % 2) * 8, bay.z - 6, 3.2, bay.kind === 'crossing' ? 36 : 22, 1, s * Math.PI * 0.5);
-        win.renderOrder = 2;
+        const win = place(mid, sheet, windowMat, s * (open + 2), 8 + (i % 2) * 6, bay.z - 6, 1.6, bay.kind === 'crossing' ? 20 : 14, 1, s * Math.PI * 0.5);
+        win.renderOrder = 1;
       }
     }
 
@@ -675,68 +719,39 @@ export function createCinematicWorld(quality: WorldQuality): CinematicWorld {
     }
   });
 
-  const slots: Array<{ z: number; side: number; h: number; w: number; cool?: boolean }> = compact
+  const wallZ = compact
     ? [
-        { z: -36, side: -1, h: 36, w: 7 },
-        { z: -92, side: 1, h: 44, w: 8 },
-        { z: -148, side: -1, h: 52, w: 10 },
+        [8, -28],
+        [-48, -88],
+        [-108, -168],
       ]
     : [
-        { z: -28, side: -1, h: 46, w: 16 },
-        { z: -58, side: 1, h: 54, w: 18, cool: true },
-        { z: -88, side: -1, h: 62, w: 20 },
-        { z: -118, side: 1, h: 50, w: 17 },
-        { z: -152, side: -1, h: 68, w: 22 },
-        { z: -186, side: 1, h: 56, w: 18, cool: true },
-        { z: -220, side: -1, h: 74, w: 24 },
-        { z: -258, side: 1, h: 58, w: 19 },
+        [12, -24],
+        [-72, -108],
+        [-148, -178],
+        [-228, -258],
       ];
-  for (const slot of slots) {
-    const x = slot.side * 17.5;
-    const pane = place(mid, sheet, slot.cool ? apertureCool : aperture, x, 8 + slot.h * 0.12, slot.z, slot.w, slot.h, 1, slot.side * Math.PI * 0.5);
-    pane.renderOrder = 0;
-    const reveal = place(
-      mid,
-      sheet,
-      slot.cool ? seamCool : seamWarm,
-      x + slot.side * 0.4,
-      8 + slot.h * 0.12,
-      slot.z + slot.side * 0.2,
-      slot.w * 1.15,
-      slot.h * 1.08,
-      1,
-      slot.side * Math.PI * 0.5,
-    );
-    reveal.renderOrder = 0;
+  for (const [a, b] of wallZ) {
+    const midZ = (a + b) * 0.5;
+    const len = Math.abs(b - a);
+    place(mid, block, deepStone, -(CORRIDOR + 2), 8, midZ, 8, 72, len);
+    place(mid, block, deepStone, CORRIDOR + 2, 6, midZ, 8, 68, len);
   }
 
-  const naves: Array<{ x: number; y: number; z: number; w: number; h: number; cool?: boolean }> = compact
+  const galleries = compact
     ? [
-        { x: -12, y: 16, z: -70, w: 10, h: 36 },
-        { x: 11, y: 14, z: -148, w: 9, h: 32 },
+        { x: -2, y: 10, z: -70, w: 16, h: 34, depth: 18, into: 1 as const, mullions: 2 },
+        { x: 4, y: 12, z: -148, w: 18, h: 36, depth: 20, into: -1 as const, mullions: 3 },
       ]
     : [
-        { x: -5, y: 12, z: -96, w: 14, h: 42 },
-        { x: 12, y: 18, z: -168, w: 11, h: 40 },
-        { x: -6, y: 14, z: -196, w: 16, h: 44 },
-        { x: -15, y: 20, z: -236, w: 12, h: 46 },
-        { x: 13, y: 22, z: -272, w: 11, h: 42 },
+        { x: -3, y: 11, z: -94, w: 22, h: 40, depth: 22, into: 1 as const, mullions: 3 },
+        { x: 5, y: 13, z: -168, w: 18, h: 36, depth: 20, into: -1 as const, mullions: 3 },
+        { x: -4, y: 14, z: -204, w: 24, h: 42, depth: 24, into: -1 as const, mullions: 4 },
+        { x: 2, y: 16, z: -246, w: 26, h: 44, depth: 26, into: -1 as const, mullions: 3 },
+        { x: 0, y: 18, z: -292, w: 20, h: 40, depth: 22, into: -1 as const, mullions: 3 },
       ];
-  for (const nave of naves) {
-    const pane = place(mid, sheet, nave.cool ? apertureCool : aperture, nave.x, nave.y, nave.z, nave.w, nave.h, 1);
-    pane.renderOrder = 0;
-    const halo = place(
-      mid,
-      sheet,
-      nave.cool ? seamCool : seamWarm,
-      nave.x,
-      nave.y,
-      nave.z - 0.8,
-      nave.w * 1.12,
-      nave.h * 1.08,
-      1,
-    );
-    halo.renderOrder = 0;
+  for (const gallery of galleries) {
+    framedGallery(mid, place, { block, slab }, { stone, deep: deepStone, inner: innerWarm }, gallery);
   }
 
   place(near, block, nearDeep, -36, -8, 6, 18, 52, 14, 0.18);
@@ -807,7 +822,7 @@ export function createCinematicWorld(quality: WorldQuality): CinematicWorld {
     corridor: CORRIDOR,
     setGlow(value) {
       sky.material.uniforms.uGlowGain!.value = 0.1 + value * 0.72;
-      beaconMat.uniforms.uIntensity!.value = 0.16 + value * 1.15;
+      beaconMat.uniforms.uIntensity!.value = 0.08 + value * 0.45;
     },
     setRoleGain(role, value) {
       for (const material of emitterRoles[role] ?? []) {
