@@ -92,26 +92,27 @@ void main() {
   cubeRefr.b = textureCube(uEnv, normalize(refract(-v, n, 1.0 / (uIor + uDispersion)))).b;
   vec3 refl = textureCube(uEnv, reflect(-v, n)).rgb;
 
-  float thick = mix(1.2, mix(0.2, 0.48, 1.0 - ndv), uSheet);
-  float bend = mix(0.008, 0.018, uSheet) + grazing * 0.01;
+  float thick = mix(1.2, mix(0.18, 0.42, 1.0 - ndv), uSheet);
+  float bend = mix(0.01, 0.032, uSheet) + grazing * 0.012;
   vec2 uv = gl_FragCoord.xy / max(uRes, vec2(1.0));
   vec2 offset = n.xy * bend;
-  vec3 straight = sampleHall(uv, mix(1.6, 0.8, uSheet));
-  vec3 bent = sampleHall(uv + offset, mix(2.2, 1.2, uSheet) + thick * 0.6);
-  vec3 screen = mix(straight, bent, mix(0.45, 0.8, uSheet));
+  vec3 straight = sampleHall(uv, mix(1.4, 0.7, uSheet));
+  vec3 bent = sampleHall(uv + offset, mix(2.0, 1.3, uSheet) + thick * 0.5);
+  vec3 screen = mix(straight, bent, mix(0.4, 0.85, uSheet));
   vec3 split = mix(cubeRefr, screen, uHasScene);
   float incoming = dot(split, vec3(0.3, 0.54, 0.16));
 
-  float path = mix(uThickness * 0.06, uThickness * 1.8, thick * ndv);
-  vec3 beer = exp(-uAbsorb * (path * uAtten * 1.2));
-  vec3 smoked = split * beer * mix(vec3(0.55, 0.48, 0.4), vec3(0.92, 0.82, 0.66), uSheet);
-  vec3 interior = uAbsorb * mix(0.04, 0.014, uSheet);
+  float path = mix(uThickness * 0.05, uThickness * 1.4, thick * ndv);
+  vec3 beer = exp(-uAbsorb * (path * uAtten));
+  vec3 smoked = split * beer * mix(vec3(0.62, 0.54, 0.44), vec3(1.12, 0.98, 0.78), uSheet);
+  vec3 interior = uAbsorb * mix(0.035, 0.012, uSheet);
 
-  float glass = mix(0.42, 0.88, uSheet);
-  glass = max(glass, smoothstep(0.12, 0.4, incoming) * mix(0.62, 0.9, uSheet));
-  glass *= mix(1.0, 0.72, fres);
-  glass = clamp(glass * max(uEnvGain, 0.85), 0.28, 0.95);
+  float glass = mix(0.48, 0.93, uSheet);
+  glass = max(glass, smoothstep(0.1, 0.35, incoming) * mix(0.7, 0.96, uSheet));
+  glass *= mix(1.0, 0.78, fres);
+  glass = clamp(glass * max(uEnvGain, 0.9), 0.34, 0.97);
   vec3 color = mix(interior, smoked, glass);
+  color += split * incoming * mix(0.04, 0.16, uSheet);
   color += refl * fres * mix(0.018, 0.034, uSheet) * uEnvGain;
   color += uRim * pow(fres, 2.8) * mix(0.035, 0.07, uSheet) * uRimGain;
   color += uSheen * pow(grazing, 4.4) * 0.012;
