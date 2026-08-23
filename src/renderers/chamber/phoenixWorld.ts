@@ -290,6 +290,7 @@ export function startPhoenixWorld(
     feather: Extent;
     featherDist: number;
     eye: { x: number; y: number; z: number };
+    hasScene: number;
   }
   const probe: FrameProbe = {
     time: 0,
@@ -301,11 +302,13 @@ export function startPhoenixWorld(
     feather: { minX: 0, maxX: 0, minY: 0, maxY: 0 },
     featherDist: 0,
     eye: { x: 0, y: 0, z: 0 },
+    hasScene: 0,
   };
   if (!compact && !silhouette) {
     (window as Window & { __PHOENIX_FRAME__?: () => FrameProbe }).__PHOENIX_FRAME__ = () => probe;
     (window as Window & { __PHOENIX_TUNE__?: unknown }).__PHOENIX_TUNE__ = {
       body: crystal.body,
+      wing: crystal.wing,
       edge: crystal.edge,
       lights: { key, fill, bounce, back, hemi, ambient, rim },
       emitters: world?.emitterRoles ?? {},
@@ -359,6 +362,7 @@ export function startPhoenixWorld(
     probe.fov = camera.fov;
     probe.fill = (probe.ndc.maxY - probe.ndc.minY) / 2;
     probe.eye = { x: camera.position.x, y: camera.position.y, z: camera.position.z };
+    probe.hasScene = crystal.wing.uniforms.uHasScene?.value ?? 0;
   }
 
   function onPointer(event: PointerEvent): void {
@@ -372,7 +376,7 @@ export function startPhoenixWorld(
   loadPhoenixParts()
     .then((parts) => {
       if (disposed) return;
-      rig = buildPhoenixRig(parts, crystal.body, silhouette ? null : crystal.edge, targetHeight);
+      rig = buildPhoenixRig(parts, crystal.body, crystal.wing, silhouette ? null : crystal.edge, targetHeight);
       scene.add(rig.root);
       rig.root.updateWorldMatrix(true, true);
       bounds.copy(parts.box);
@@ -514,7 +518,7 @@ export function startPhoenixWorld(
       const dpr = renderer.getPixelRatio();
       ensurePost(Math.round(width * dpr), Math.round(height * dpr));
       if (hallTarget) {
-        const scale = compact ? 0.4 : portrait ? 0.55 : 0.7;
+        const scale = compact ? 0.55 : portrait ? 0.8 : 1;
         hallTarget.setSize(
           Math.max(128, Math.round(width * dpr * scale)),
           Math.max(128, Math.round(height * dpr * scale)),
@@ -716,10 +720,19 @@ export function startPhoenixWorld(
       crystal.setScene(hallTarget.texture, drawingW, drawingH);
     }
 
+    const hallOnly = Boolean((window as Window & { __PHOENIX_HALL_ONLY__?: boolean }).__PHOENIX_HALL_ONLY__);
+    if (hallOnly) {
+      rig.root.visible = false;
+      rig.heroFeather.visible = false;
+    }
     if (post) post.setBloom(cine.bloom);
     measureFrame(time);
     if (post) post.render(dt);
     else renderer.render(scene, camera);
+    if (hallOnly) {
+      rig.root.visible = true;
+      rig.heroFeather.visible = true;
+    }
 
     if (still) {
       window.cancelAnimationFrame(raf);

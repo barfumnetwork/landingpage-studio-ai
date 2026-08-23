@@ -1,14 +1,13 @@
 import { AdditiveBlending, Color, FrontSide, ShaderMaterial, Vector2, Vector3, type CubeTexture, type Texture } from 'three';
 
 /**
- * Dark smoked crystal for the approved Phoenix.
+ * Dark smoked crystal. The hall is rendered to a framebuffer first; wing
+ * sheets sample that real background with a normal-bent UV. Nothing is
+ * painted onto the mesh.
  *
- * Thin wing / feather sheets sample the live hall (screen pre-pass) with a
- * bent UV so an opening behind a wing is visibly transmitted and refracted.
- * Body mass stays charcoal. Champagne lives only in the Fresnel.
- *
- * Cube-map refraction is the fallback when the hall pre-pass is not ready
- * (lab GPUs that skip Three's MeshPhysical transmission).
+ * Body mass keeps a low mix so the bird stays a physical object. Thin wing
+ * surfaces keep a high mix so a mullion behind a wing is still readable,
+ * only darker, softer, and shifted.
  */
 
 export interface CrystalLook {
@@ -44,6 +43,7 @@ uniform samplerCube uEnv;
 uniform sampler2D uScene;
 uniform vec2 uRes;
 uniform float uHasScene;
+uniform float uSheet;
 uniform vec3 uRim;
 uniform vec3 uSheen;
 uniform vec3 uAbsorb;
@@ -64,9 +64,17 @@ varying vec3 vWorld;
 varying vec3 vNormalW;
 varying vec3 vLocal;
 
-float specular(vec3 n, vec3 v, vec3 l, float power) {
-  vec3 h = normalize(v + l);
-  return pow(max(dot(n, h), 0.0), power);
+vec3 sampleHall(vec2 uv, float blur) {
+  vec2 texel = 1.0 / max(uRes, vec2(1.0));
+  vec2 r = clamp(uv, vec2(0.0), vec2(1.0));
+  vec3 c = texture2D(uScene, r).rgb;
+  if (blur < 0.35) return c;
+  vec2 o = texel * blur;
+  c += texture2D(uScene, clamp(uv + vec2(o.x, 0.0), 0.0, 1.0)).rgb;
+  c += texture2D(uScene, clamp(uv - vec2(o.x, 0.0), 0.0, 1.0)).rgb;
+  c += texture2D(uScene, clamp(uv + vec2(0.0, o.y), 0.0, 1.0)).rgb;
+  c += texture2D(uScene, clamp(uv - vec2(0.0, o.y), 0.0, 1.0)).rgb;
+  return c * 0.2;
 }
 
 void main() {
@@ -75,9 +83,8 @@ void main() {
   if (dot(n, v) < 0.0) n = -n;
 
   float ndv = clamp(dot(n, v), 0.0, 1.0);
-  float fres = pow(1.0 - ndv, 3.6);
-  float grazing = pow(1.0 - ndv, 1.6);
-  float facing = ndv;
+  float fres = pow(1.0 - ndv, 3.2);
+  float grazing = pow(1.0 - ndv, 1.55);
 
   vec3 cubeRefr;
   cubeRefr.r = textureCube(uEnv, normalize(refract(-v, n, 1.0 / (uIor - uDispersion)))).r;
@@ -85,34 +92,30 @@ void main() {
   cubeRefr.b = textureCube(uEnv, normalize(refract(-v, n, 1.0 / (uIor + uDispersion)))).b;
   vec3 refl = textureCube(uEnv, reflect(-v, n)).rgb;
 
+  float thick = mix(1.35, mix(0.22, 0.55, 1.0 - ndv), uSheet);
+  float bend = mix(0.010, 0.034, uSheet) + grazing * 0.018 + thick * 0.008;
   vec2 uv = gl_FragCoord.xy / max(uRes, vec2(1.0));
-  float bend = (0.09 + grazing * 0.08) * (1.15 + (1.0 - facing));
   vec2 offset = n.xy * bend;
-  vec3 screen;
-  screen.r = texture2D(uScene, clamp(uv + offset * 1.16, 0.0, 1.0)).r;
-  screen.g = texture2D(uScene, clamp(uv + offset, 0.0, 1.0)).g;
-  screen.b = texture2D(uScene, clamp(uv + offset * 0.86, 0.0, 1.0)).b;
+  vec3 screen = sampleHall(uv + offset, mix(2.4, 1.1, uSheet) + thick * 0.8);
   vec3 split = mix(cubeRefr, screen, uHasScene);
 
-  float core = exp(-14.0 * vLocal.x * vLocal.x);
-  float wing = smoothstep(0.07, 0.28, abs(vLocal.x));
-  float sheet = max(wing, pow(1.0 - core, 1.05));
-  float path = mix(uThickness * 0.03, uThickness * 3.8, core * facing);
-  vec3 beer = exp(-uAbsorb * (path * uAtten * 2.8));
-  vec3 transmit = split * beer * vec3(0.62, 0.55, 0.46);
-  vec3 interior = uAbsorb * (0.03 + core * facing * 0.09);
+  float path = mix(uThickness * 0.08, uThickness * 2.4, thick * ndv);
+  vec3 beer = exp(-uAbsorb * (path * uAtten * 1.6));
+  vec3 smoked = split * beer * mix(vec3(0.42, 0.38, 0.33), vec3(0.90, 0.80, 0.64), uSheet);
+  vec3 interior = uAbsorb * mix(0.045, 0.016, uSheet);
 
-  float glass = mix(0.8, 0.14, core * facing);
-  glass = mix(glass, 0.88, sheet * (0.65 + grazing * 0.28));
-  vec3 color = mix(interior, transmit * uEnvGain, clamp(glass, 0.1, 0.9));
-  color += refl * fres * 0.012 * uEnvGain;
-  color += uRim * pow(fres, 3.4) * 0.04 * uRimGain;
-  color += uSheen * pow(grazing, 4.2) * 0.01;
+  float glass = mix(0.36, 0.86, uSheet);
+  glass *= mix(1.0, 0.62, fres);
+  glass = clamp(glass * uEnvGain, 0.22, 0.94);
+  vec3 color = mix(interior, smoked, glass);
+  color += refl * fres * mix(0.018, 0.034, uSheet) * uEnvGain;
+  color += uRim * pow(fres, 2.8) * mix(0.035, 0.07, uSheet) * uRimGain;
+  color += uSheen * pow(grazing, 4.4) * 0.012;
 
-  if (uFogDensity > 0.0) {
+  if (uFogDensity > 0.0 && uSheet < 0.5) {
     float dist = length(cameraPosition - vWorld);
     float f = 1.0 - exp(-uFogDensity * uFogDensity * dist * dist);
-    color = mix(color, uFogColor * 0.55, clamp(f, 0.0, 0.55));
+    color = mix(color, uFogColor * 0.45, clamp(f, 0.0, 0.28));
   }
 
   if (uMatte > 0.5) {
@@ -127,15 +130,11 @@ const edgeFragment = /* glsl */ `
 uniform samplerCube uEnv;
 uniform vec3 uRim;
 uniform vec3 uSheen;
-uniform vec3 uKey;
-uniform vec3 uFill;
 uniform float uIor;
 uniform float uDispersion;
 uniform float uRimGain;
-uniform float uSpecGain;
 uniform float uMatte;
-uniform vec3 uFogColor;
-uniform float uFogDensity;
+uniform float uSheet;
 
 varying vec3 vWorld;
 varying vec3 vNormalW;
@@ -145,21 +144,41 @@ void main() {
   vec3 v = normalize(cameraPosition - vWorld);
   if (dot(n, v) < 0.0) n = -n;
   float ndv = clamp(dot(n, v), 0.0, 1.0);
-  float fres = pow(1.0 - ndv, 4.4);
-  vec3 split;
-  split.r = textureCube(uEnv, refract(-v, n, 1.0 / (uIor - uDispersion))).r;
-  split.g = textureCube(uEnv, refract(-v, n, 1.0 / uIor)).g;
-  split.b = textureCube(uEnv, refract(-v, n, 1.0 / (uIor + uDispersion))).b;
-  vec3 glow = uRim * fres * 0.12 * uRimGain;
-  glow += split * pow(1.0 - ndv, 2.2) * 0.16;
-  glow += uSheen * pow(1.0 - ndv, 3.4) * 0.04;
+  float fres = pow(1.0 - ndv, 4.8);
+  vec3 glow = uRim * fres * 0.07 * uRimGain;
+  glow += uSheen * pow(1.0 - ndv, 3.8) * 0.02;
   glow *= 1.0 - uMatte;
   gl_FragColor = vec4(glow, 1.0);
 }
 `;
 
+type UniformBag = {
+  uEnv: { value: CubeTexture | Texture | null };
+  uScene: { value: Texture | null };
+  uRes: { value: Vector2 };
+  uHasScene: { value: number };
+  uSheet: { value: number };
+  uRim: { value: Color };
+  uSheen: { value: Color };
+  uAbsorb: { value: Color };
+  uKey: { value: Vector3 };
+  uFill: { value: Vector3 };
+  uIor: { value: number };
+  uDispersion: { value: number };
+  uRimGain: { value: number };
+  uSpecGain: { value: number };
+  uEnvGain: { value: number };
+  uThickness: { value: number };
+  uAtten: { value: number };
+  uTime: { value: number };
+  uMatte: { value: number };
+  uFogColor: { value: Color };
+  uFogDensity: { value: number };
+};
+
 export interface CrystalMaterials {
   body: ShaderMaterial;
+  wing: ShaderMaterial;
   edge: ShaderMaterial;
   setEnv: (texture: CubeTexture | Texture | null) => void;
   setScene: (texture: Texture | null, width: number, height: number) => void;
@@ -170,13 +189,14 @@ export interface CrystalMaterials {
   dispose: () => void;
 }
 
-export function createCrystalMaterials(look: CrystalLook = {}): CrystalMaterials {
+function makeUniforms(look: CrystalLook, sheet: number): UniformBag {
   const rim = look.rim ?? 0xe6cfa5;
-  const uniforms = {
-    uEnv: { value: null as CubeTexture | Texture | null },
-    uScene: { value: null as Texture | null },
+  return {
+    uEnv: { value: null },
+    uScene: { value: null },
     uRes: { value: new Vector2(1, 1) },
     uHasScene: { value: 0 },
+    uSheet: { value: sheet },
     uRim: { value: new Color(rim) },
     uSheen: { value: new Color(look.sheen ?? 0x8299a0) },
     uAbsorb: { value: new Color(look.attenuation ?? 0x2a333c) },
@@ -194,9 +214,24 @@ export function createCrystalMaterials(look: CrystalLook = {}): CrystalMaterials
     uFogColor: { value: new Color(0x2a2c34) },
     uFogDensity: { value: 0 },
   };
+}
+
+export function createCrystalMaterials(look: CrystalLook = {}): CrystalMaterials {
+  const bodyUniforms = makeUniforms(look, 0);
+  const wingUniforms = makeUniforms(look, 1);
+  const bags = [bodyUniforms, wingUniforms];
 
   const body = new ShaderMaterial({
-    uniforms,
+    uniforms: bodyUniforms,
+    vertexShader,
+    fragmentShader: bodyFragment,
+    side: FrontSide,
+    toneMapped: true,
+    fog: false,
+  });
+
+  const wing = new ShaderMaterial({
+    uniforms: wingUniforms,
     vertexShader,
     fragmentShader: bodyFragment,
     side: FrontSide,
@@ -205,7 +240,7 @@ export function createCrystalMaterials(look: CrystalLook = {}): CrystalMaterials
   });
 
   const edge = new ShaderMaterial({
-    uniforms,
+    uniforms: bodyUniforms,
     vertexShader,
     fragmentShader: edgeFragment,
     transparent: true,
@@ -218,32 +253,40 @@ export function createCrystalMaterials(look: CrystalLook = {}): CrystalMaterials
 
   return {
     body,
+    wing,
     edge,
     setEnv(texture) {
-      uniforms.uEnv.value = texture;
+      for (const bag of bags) bag.uEnv.value = texture;
     },
     setScene(texture, width, height) {
-      uniforms.uScene.value = texture;
-      uniforms.uRes.value.set(width, height);
-      uniforms.uHasScene.value = texture ? 1 : 0;
+      for (const bag of bags) {
+        bag.uScene.value = texture;
+        bag.uRes.value.set(width, height);
+        bag.uHasScene.value = texture ? 1 : 0;
+      }
     },
     setFog(color, density) {
-      uniforms.uFogColor.value.copy(color);
-      uniforms.uFogDensity.value = density;
+      for (const bag of bags) {
+        bag.uFogColor.value.copy(color);
+        bag.uFogDensity.value = density;
+      }
     },
     setMatte(on) {
-      uniforms.uMatte.value = on ? 1 : 0;
+      for (const bag of bags) bag.uMatte.value = on ? 1 : 0;
     },
     setLook(envIntensity, rimGain, specGain) {
-      uniforms.uEnvGain.value = envIntensity;
-      uniforms.uRimGain.value = rimGain;
-      uniforms.uSpecGain.value = specGain;
+      for (const bag of bags) {
+        bag.uEnvGain.value = envIntensity;
+        bag.uRimGain.value = rimGain;
+        bag.uSpecGain.value = specGain;
+      }
     },
     update(time) {
-      uniforms.uTime.value = time;
+      for (const bag of bags) bag.uTime.value = time;
     },
     dispose() {
       body.dispose();
+      wing.dispose();
       edge.dispose();
     },
   };

@@ -297,10 +297,12 @@ function framedGallery(
     depth: number;
     into: 1 | -1;
     mullions?: number;
+    bar?: number;
   },
 ): void {
   const { x, y, z, w, h, depth, into } = spec;
   const bars = spec.mullions ?? 3;
+  const barW = spec.bar ?? 2.2;
   const jamb = Math.max(2.4, w * 0.16);
   const head = Math.max(2.8, h * 0.1);
   const sill = Math.max(1.8, h * 0.06);
@@ -321,13 +323,13 @@ function framedGallery(
   place(parent, geo.block, mats.inner, x, y, back, w * 0.98, h * 0.98, 1.4);
   place(parent, geo.block, mats.glow, x, y, back + into * 0.35, w * 0.9, h * 0.9, 0.35);
 
-  const span = w * 0.62;
+  const span = w * 0.68;
   for (let i = 0; i < bars; i += 1) {
     const u = bars === 1 ? 0 : i / (bars - 1) - 0.5;
-    place(parent, geo.slab, mats.deep, x + u * span, y, reveal, 2.2, h * 0.9, 1.4);
+    place(parent, geo.slab, mats.deep, x + u * span, y, reveal, barW, h * 0.9, 1.4);
   }
-  place(parent, geo.slab, mats.deep, x, y + h * 0.08, reveal, w * 0.82, 1.8, 1.4);
-  place(parent, geo.slab, mats.deep, x, y - h * 0.22, reveal, w * 0.82, 1.4, 1.4);
+  place(parent, geo.slab, mats.deep, x, y + h * 0.1, reveal, w * 0.84, Math.max(1.6, barW * 0.72), 1.4);
+  place(parent, geo.slab, mats.deep, x, y - h * 0.2, reveal, w * 0.84, Math.max(1.4, barW * 0.6), 1.4);
 }
 
 function skyDome(): { mesh: Mesh; geometry: BufferGeometry; material: ShaderMaterial } {
@@ -751,7 +753,7 @@ export function createCinematicWorld(quality: WorldQuality): CinematicWorld {
         { x: -2, y: 14, z: -150, w: 20, h: 36, depth: 18, into: -1 as const, mullions: 3 },
       ]
     : [
-        { x: -11, y: 16, z: -88, w: 20, h: 46, depth: 18, into: 1 as const, mullions: 4 },
+        { x: -16, y: 15, z: -90, w: 26, h: 50, depth: 18, into: 1 as const, mullions: 5, bar: 2.8 },
         { x: -5, y: 14, z: -202, w: 30, h: 44, depth: 22, into: -1 as const, mullions: 4 },
         { x: 0, y: 16, z: -300, w: 24, h: 42, depth: 20, into: -1 as const, mullions: 3 },
       ];

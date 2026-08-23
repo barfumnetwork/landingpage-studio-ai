@@ -310,6 +310,7 @@ function layer(geometry: BufferGeometry, body: Material, edge: Material | null, 
 export function buildPhoenixRig(
   parts: PhoenixParts,
   body: Material,
+  wing: Material,
   edge: Material | null,
   targetHeight: number,
 ): PhoenixRig {
@@ -321,9 +322,9 @@ export function buildPhoenixRig(
   root.add(bodyG, leftWing, rightWing, heroFeather);
 
   layer(parts.body, body, edge, bodyG);
-  layer(parts.leftWing, body, edge, leftWing);
-  layer(parts.rightWing, body, edge, rightWing);
-  layer(parts.heroFeather, body, edge, heroFeather);
+  layer(parts.leftWing, wing, edge, leftWing);
+  layer(parts.rightWing, wing, edge, rightWing);
+  layer(parts.heroFeather, wing, edge, heroFeather);
 
   // Sit the hero group on the feather's own centre so detach, fall and
   // framing all talk about the same point. The geometry is authored out on
