@@ -51,8 +51,8 @@ export interface CinematicWorld {
 }
 
 const CHARCOAL = 0x100e0c;
-const STONE = 0x4a4f57;
-const DEEP_STONE = 0x2c3036;
+const STONE = 0x534c44;
+const DEEP_STONE = 0x2a2622;
 const CHAMPAGNE = 0xe6cfa5;
 const COOL = 0x8299a0;
 const HAZE = 0x5c6673;
@@ -558,7 +558,27 @@ export function createCinematicWorld(quality: WorldQuality): CinematicWorld {
   const shaftCool = lit('shaft', shaftMaterial(COOL, 0.14));
   const poolWarm = lit('pool', poolMaterial(CHAMPAGNE, 0.07));
   const poolCool = lit('pool', poolMaterial(COOL, 0.04));
-  const windowMat = lit('window', softEmitter(0xd4b07a, 0.46, 1.5));
+  const windowMat = lit('window', softEmitter(0xd4b07a, 0.62, 1.4));
+  const aperture = own(
+    new MeshBasicMaterial({
+      color: new Color(0xe8c48a).multiplyScalar(1.55),
+      toneMapped: true,
+      side: DoubleSide,
+      depthWrite: false,
+      transparent: true,
+      opacity: 0.92,
+    }),
+  );
+  const apertureCool = own(
+    new MeshBasicMaterial({
+      color: new Color(0x9aafb8).multiplyScalar(0.85),
+      toneMapped: true,
+      side: DoubleSide,
+      depthWrite: false,
+      transparent: true,
+      opacity: 0.7,
+    }),
+  );
 
   const floor = place(far, sheet, polished, 0, FLOOR_Y, -reach * 0.45, 320, reach * 1.6, 1);
   floor.rotation.x = -Math.PI / 2;
@@ -656,6 +676,41 @@ export function createCinematicWorld(quality: WorldQuality): CinematicWorld {
       place(mid, slab, darkGlass, (i % 2 === 0 ? -1 : 1) * (open - 8), 6, bay.z - 20, 1.8, 42, 18, 0.12);
     }
   });
+
+  const slots: Array<{ z: number; side: number; h: number; w: number; cool?: boolean }> = compact
+    ? [
+        { z: -36, side: -1, h: 36, w: 7 },
+        { z: -92, side: 1, h: 44, w: 8 },
+        { z: -148, side: -1, h: 52, w: 10 },
+      ]
+    : [
+        { z: -28, side: -1, h: 40, w: 7 },
+        { z: -58, side: 1, h: 48, w: 8, cool: true },
+        { z: -88, side: -1, h: 56, w: 9 },
+        { z: -118, side: 1, h: 46, w: 8 },
+        { z: -152, side: -1, h: 62, w: 11 },
+        { z: -186, side: 1, h: 50, w: 8, cool: true },
+        { z: -220, side: -1, h: 70, w: 12 },
+        { z: -258, side: 1, h: 54, w: 9 },
+      ];
+  for (const slot of slots) {
+    const x = slot.side * 17.5;
+    const pane = place(mid, sheet, slot.cool ? apertureCool : aperture, x, 8 + slot.h * 0.12, slot.z, slot.w, slot.h, 1, slot.side * Math.PI * 0.5);
+    pane.renderOrder = 1;
+    const reveal = place(
+      mid,
+      sheet,
+      slot.cool ? seamCool : seamWarm,
+      x + slot.side * 0.4,
+      8 + slot.h * 0.12,
+      slot.z,
+      slot.w * 1.15,
+      slot.h * 1.08,
+      1,
+      slot.side * Math.PI * 0.5,
+    );
+    reveal.renderOrder = 2;
+  }
 
   place(near, block, nearDeep, -36, -8, 6, 18, 52, 14, 0.18);
   place(near, slab, nearStone, 40, -4, -10, 16, 64, 12, -0.22);

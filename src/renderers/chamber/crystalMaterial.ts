@@ -92,17 +92,14 @@ void main() {
   split.g = textureCube(uEnv, refract(-v, n, 1.0 / uIor)).g;
   split.b = textureCube(uEnv, refract(-v, n, 1.0 / (uIor + uDispersion))).b;
 
-  vec3 glow = uRim * pow(fres, 1.35) * 0.28 * uRimGain;
-  glow += split * grazing * 0.38;
-  glow += uSheen * pow(grazing, 3.0) * 0.08;
+  vec3 glow = uRim * pow(fres, 2.1) * 0.16 * uRimGain;
+  glow += split * grazing * 0.22;
+  glow += uSheen * pow(grazing, 3.6) * 0.05;
 
-  float sKey = specular(n, v, uKey, 90.0) * 0.06 + specular(n, v, uKey, 18.0) * 0.03;
-  float sFill = specular(n, v, uFill, 48.0);
+  float sKey = specular(n, v, uKey, 42.0) * 0.03;
+  float sFill = specular(n, v, uFill, 22.0);
   glow += uRim * sKey * uSpecGain;
-  glow += uSheen * sFill * 0.05 * uSpecGain;
-
-  float grit = hash(floor(vLocal * 42.0 + uTime * 0.05));
-  glow += uRim * pow(fres, 2.6) * grit * 0.04;
+  glow += uSheen * sFill * 0.03 * uSpecGain;
 
   if (uFogDensity > 0.0) {
     float dist = length(cameraPosition - vWorld);
@@ -130,21 +127,22 @@ export function createCrystalMaterials(look: CrystalLook = {}): CrystalMaterials
   const rim = look.rim ?? 0xe6cfa5;
 
   const body = new MeshPhysicalMaterial({
-    color: 0xe4eaf0,
+    color: 0xf4f6f8,
     metalness: 0,
-    roughness: look.roughness ?? 0.16,
+    roughness: look.roughness ?? 0.1,
     transmission: 1,
-    thickness: look.thickness ?? 0.38,
-    ior: look.ior ?? 1.48,
-    attenuationColor: new Color(look.attenuation ?? 0x5c6872),
-    attenuationDistance: look.attenuationDistance ?? 16,
-    specularColor: new Color(0xe8dcc4),
-    specularIntensity: 0.1,
-    clearcoat: 0.04,
-    clearcoatRoughness: 0.48,
-    envMapIntensity: look.envIntensity ?? 0.82,
+    thickness: look.thickness ?? 0.28,
+    ior: look.ior ?? 1.5,
+    attenuationColor: new Color(look.attenuation ?? 0x2a333c),
+    attenuationDistance: look.attenuationDistance ?? 6.5,
+    specularColor: new Color(0xead9b8),
+    specularIntensity: 0.06,
+    clearcoat: 0.02,
+    clearcoatRoughness: 0.62,
+    envMapIntensity: look.envIntensity ?? 0.7,
     side: FrontSide,
-    transparent: false,
+    transparent: true,
+    depthWrite: true,
   });
 
   const uniforms = {
@@ -153,10 +151,10 @@ export function createCrystalMaterials(look: CrystalLook = {}): CrystalMaterials
     uSheen: { value: new Color(look.sheen ?? 0x8299a0) },
     uKey: { value: new Vector3(-0.42, 0.78, 0.46).normalize() },
     uFill: { value: new Vector3(0.66, 0.2, -0.72).normalize() },
-    uIor: { value: look.ior ?? 1.52 },
-    uDispersion: { value: look.dispersion ?? 0.018 },
-    uRimGain: { value: look.rimGain ?? 0.42 },
-    uSpecGain: { value: look.specGain ?? 0.16 },
+    uIor: { value: look.ior ?? 1.5 },
+    uDispersion: { value: look.dispersion ?? 0.012 },
+    uRimGain: { value: look.rimGain ?? 0.28 },
+    uSpecGain: { value: look.specGain ?? 0.08 },
     uTime: { value: 0 },
     uMatte: { value: 0 },
     uFogColor: { value: new Color(0x2a2c34) },
@@ -188,9 +186,10 @@ export function createCrystalMaterials(look: CrystalLook = {}): CrystalMaterials
     setMatte(on) {
       uniforms.uMatte.value = on ? 1 : 0;
       body.transmission = on ? 0 : 1;
-      body.color.setHex(on ? 0xf4f4f4 : 0xe4eaf0);
-      body.roughness = on ? 1 : (look.roughness ?? 0.16);
-      body.clearcoat = on ? 0 : 0.03;
+      body.color.setHex(on ? 0xf4f4f4 : 0xf4f6f8);
+      body.roughness = on ? 1 : (look.roughness ?? 0.1);
+      body.clearcoat = on ? 0 : 0.02;
+      body.transparent = !on;
       body.needsUpdate = true;
     },
     setLook(envIntensity, rimGain, specGain) {
