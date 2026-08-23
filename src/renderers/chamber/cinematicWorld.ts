@@ -720,7 +720,7 @@ export function createCinematicWorld(quality: WorldQuality): CinematicWorld {
     : [
         { x: -5, y: 12, z: -96, w: 14, h: 42 },
         { x: 12, y: 18, z: -168, w: 11, h: 40 },
-        { x: -8, y: 16, z: -200, w: 12, h: 38 },
+        { x: -6, y: 14, z: -196, w: 16, h: 44 },
         { x: -15, y: 20, z: -236, w: 12, h: 46 },
         { x: 13, y: 22, z: -272, w: 11, h: 42 },
       ];

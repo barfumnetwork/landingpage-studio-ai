@@ -105,10 +105,10 @@ void main() {
   vec3 transmit = mix(smoked, split * beer * vec3(0.64, 0.56, 0.44), window);
   vec3 interior = uAbsorb * (0.04 + core * facing * 0.14);
 
-  float glass = mix(0.52, 0.07, core * facing);
-  glass = mix(glass, 0.66, sheet * (0.48 + grazing * 0.42));
-  glass = mix(glass, min(glass + 0.14, 0.74), window * sheet);
-  vec3 color = mix(interior, transmit * uEnvGain, clamp(glass, 0.06, 0.74));
+  float glass = mix(0.48, 0.08, core * facing);
+  glass = mix(glass, 0.62, sheet * (0.45 + grazing * 0.4));
+  glass = mix(glass, 0.84, window * max(sheet, grazing));
+  vec3 color = mix(interior, transmit * uEnvGain, clamp(glass, 0.06, 0.86));
   color += refl * fres * 0.01 * uEnvGain;
   color += uRim * pow(fres, 3.0) * 0.055 * uRimGain;
   color += uSheen * pow(grazing, 3.8) * 0.016;

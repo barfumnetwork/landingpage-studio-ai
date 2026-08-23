@@ -463,11 +463,11 @@ export function startPhoenixWorld(
 
     const favour = featherDetached ? featherFavour(time) : 0;
     if (favour > 0.01) {
-      subject.lerp(featherPos, favour * 0.42);
+      subject.lerp(featherPos, favour * 0.58);
       loadFeatherHull(rigRef);
       const need = fitCorners(featherHull, rigRef.heroFeather, featherPos, widthCap, heightCap * 0.72, vTan, hTan);
       const along = towards.copy(featherPos).sub(subject).dot(viewFwd);
-      dist += (need + along - dist) * favour * 0.4;
+      dist += (need + along - dist) * favour * 0.52;
     }
 
     dist = Math.min(Math.max(dist, 16), Math.max(birdRadius * 8.5, 34));
@@ -585,7 +585,7 @@ export function startPhoenixWorld(
       featherWorld.set(
         featherOrigin.x + Math.sin(u * Math.PI * 2) * 4.4 * (1 - u * 0.16) - u * 2.6,
         featherOrigin.y + Math.sin(u * Math.PI) * 1.6 - u * 3.2,
-        featherOrigin.z + u * 16 + Math.sin(u * Math.PI) * 2.4,
+        featherOrigin.z + u * 48 + Math.sin(u * Math.PI) * 2.4,
       );
       if (snap) rig.heroFeather.position.copy(featherWorld);
       else rig.heroFeather.position.lerp(featherWorld, 1 - Math.exp(-4.2 * settle));
@@ -595,7 +595,7 @@ export function startPhoenixWorld(
         u * Math.PI * 2,
         Math.sin(u * Math.PI * 2) * 0.28 * (1 - u * 0.35),
       );
-      featherGrow = 1.7 + u * 0.35;
+      featherGrow = 2.05 + u * 0.4;
       rig.heroFeather.scale.copy(featherScale).multiplyScalar(featherGrow);
       rig.heroFeather.updateWorldMatrix(false, false);
     }
