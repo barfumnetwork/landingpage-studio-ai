@@ -108,7 +108,7 @@ const html = `<!doctype html>
 <body>
   <header>
     <h1>Chamber Phoenix — Visual QA</h1>
-    <p>Phase 18 — cinematic GSAP + ScrollTrigger master pass. Click any frame for the full PNG. Production is unchanged.</p>
+    <p>Phase 19 — crystal transmission + cinematic world. Visual gate FAIL. Production unchanged.. Click any frame for the full PNG. Production is unchanged.</p>
   </header>
   ${cards}
 </body>

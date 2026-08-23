@@ -694,20 +694,20 @@ export function createCinematicWorld(quality: WorldQuality): CinematicWorld {
   for (const slot of slots) {
     const x = slot.side * 17.5;
     const pane = place(mid, sheet, slot.cool ? apertureCool : aperture, x, 8 + slot.h * 0.12, slot.z, slot.w, slot.h, 1, slot.side * Math.PI * 0.5);
-    pane.renderOrder = 1;
+    pane.renderOrder = 0;
     const reveal = place(
       mid,
       sheet,
       slot.cool ? seamCool : seamWarm,
       x + slot.side * 0.4,
       8 + slot.h * 0.12,
-      slot.z,
+      slot.z + slot.side * 0.2,
       slot.w * 1.15,
       slot.h * 1.08,
       1,
       slot.side * Math.PI * 0.5,
     );
-    reveal.renderOrder = 2;
+    reveal.renderOrder = 0;
   }
 
   const naves: Array<{ x: number; y: number; z: number; w: number; h: number; cool?: boolean }> = compact
