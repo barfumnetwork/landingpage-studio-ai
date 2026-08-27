@@ -1,0 +1,542 @@
+.root {
+  --olf-bg: #080808;
+  --olf-ink: #f4f1ea;
+  --olf-muted: #8f8a80;
+  --olf-faint: #55524c;
+  --olf-gold: #d9b877;
+  --olf-copper: #c47a3d;
+  --olf-line: rgba(244, 241, 234, 0.14);
+  --olf-serif: 'Instrument Serif', 'Times New Roman', serif;
+  --olf-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+  --olf-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+  position: relative;
+  background: var(--olf-bg);
+  color: var(--olf-ink);
+  font-family: var(--olf-sans);
+}
+
+/* Fixed 3D stage — the scroll scrolls "through" it. */
+.stage {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100svh;
+  z-index: 0;
+}
+
+.canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Tall scroll driver; each phase gets breathing room. */
+.scrollTrack {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  pointer-events: none;
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.pad {
+  position: absolute;
+  inset: 0;
+  padding: clamp(20px, 5vw, 72px);
+}
+
+/* ── Top chrome ─────────────────────────────────────────── */
+.topbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: clamp(18px, 3vw, 34px) clamp(20px, 5vw, 72px);
+  font-family: var(--olf-mono);
+  font-size: 11px;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--olf-muted);
+  pointer-events: none;
+}
+
+.wordmark {
+  font-family: var(--olf-serif);
+  font-size: clamp(20px, 2vw, 26px);
+  letter-spacing: 0.04em;
+  text-transform: none;
+  color: var(--olf-ink);
+}
+
+.topRight {
+  display: flex;
+  gap: clamp(14px, 2vw, 30px);
+}
+
+/* ── Hero ───────────────────────────────────────────────── */
+.hero {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  align-content: center;
+  padding: clamp(20px, 5vw, 72px);
+  pointer-events: none;
+  will-change: opacity, transform;
+}
+
+.heroKicker {
+  font-family: var(--olf-mono);
+  font-size: 11px;
+  letter-spacing: 0.4em;
+  text-transform: uppercase;
+  color: var(--olf-copper);
+  margin-bottom: clamp(16px, 3vw, 28px);
+}
+
+.heroTitle {
+  font-family: var(--olf-serif);
+  font-weight: 400;
+  font-size: clamp(52px, 11vw, 168px);
+  line-height: 0.92;
+  letter-spacing: -0.01em;
+  margin: 0;
+  max-width: 14ch;
+}
+
+.heroTitle em {
+  font-style: italic;
+  color: var(--olf-gold);
+}
+
+.heroMeta {
+  margin-top: clamp(22px, 4vw, 40px);
+  display: flex;
+  gap: clamp(20px, 4vw, 48px);
+  font-family: var(--olf-mono);
+  font-size: 12px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--olf-muted);
+}
+
+/* ── Phase captions ─────────────────────────────────────── */
+.captions {
+  position: fixed;
+  left: clamp(20px, 5vw, 72px);
+  bottom: clamp(64px, 12vh, 130px);
+  z-index: 3;
+  width: min(46ch, 60vw);
+  pointer-events: none;
+}
+
+.caption {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  will-change: opacity, transform;
+  opacity: 0;
+}
+
+.captionIndex {
+  font-family: var(--olf-mono);
+  font-size: 12px;
+  letter-spacing: 0.3em;
+  color: var(--olf-copper);
+  margin-bottom: 14px;
+}
+
+.captionTitle {
+  font-family: var(--olf-serif);
+  font-size: clamp(34px, 5vw, 64px);
+  line-height: 1;
+  margin: 0 0 14px;
+}
+
+.captionBody {
+  font-size: clamp(13px, 1.4vw, 15px);
+  line-height: 1.6;
+  color: var(--olf-muted);
+  max-width: 40ch;
+}
+
+.captionMaterial {
+  margin-top: 16px;
+  display: flex;
+  gap: 20px;
+  font-family: var(--olf-mono);
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--olf-faint);
+}
+
+/* ── Right rail: scroll progress ───────────────────────── */
+.rail {
+  position: fixed;
+  right: clamp(20px, 4vw, 54px);
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  pointer-events: none;
+}
+
+.railItem {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: flex-end;
+  font-family: var(--olf-mono);
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--olf-faint);
+  transition:
+    color 0.4s ease,
+    opacity 0.4s ease;
+  opacity: 0.5;
+}
+
+.railLabel {
+  opacity: 0;
+  transform: translateX(6px);
+  transition:
+    opacity 0.4s ease,
+    transform 0.4s ease;
+  white-space: nowrap;
+}
+
+.railTick {
+  width: 22px;
+  height: 1px;
+  background: currentColor;
+  transition:
+    width 0.4s ease,
+    background 0.4s ease;
+}
+
+.railItemActive {
+  color: var(--olf-ink);
+  opacity: 1;
+}
+
+.railItemActive .railTick {
+  width: 40px;
+  background: var(--olf-gold);
+}
+
+.railItemActive .railLabel {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+/* ── Scroll hint ───────────────────────────────────────── */
+.scrollHint {
+  position: fixed;
+  bottom: clamp(22px, 4vh, 40px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--olf-mono);
+  font-size: 10px;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--olf-muted);
+  pointer-events: none;
+  will-change: opacity;
+}
+
+.scrollHintLine {
+  width: 1px;
+  height: 46px;
+  background: linear-gradient(var(--olf-copper), transparent);
+  overflow: hidden;
+  position: relative;
+}
+
+.scrollHintLine::after {
+  content: '';
+  position: absolute;
+  top: -50%;
+  left: 0;
+  width: 100%;
+  height: 50%;
+  background: var(--olf-ink);
+  animation: trail 2.1s cubic-bezier(0.7, 0, 0.3, 1) infinite;
+}
+
+@keyframes trail {
+  0% {
+    transform: translateY(-100%);
+  }
+  60%,
+  100% {
+    transform: translateY(300%);
+  }
+}
+
+/* ── Technical / orthographic overlay ──────────────────── */
+.technical {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  opacity: 0;
+  pointer-events: none;
+  will-change: opacity;
+  color: #17171c;
+}
+
+.techGrid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(20, 20, 26, 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(20, 20, 26, 0.08) 1px, transparent 1px);
+  background-size: 48px 48px;
+  -webkit-mask-image: radial-gradient(circle at 50% 46%, transparent 22%, #000 60%);
+  mask-image: radial-gradient(circle at 50% 46%, transparent 22%, #000 60%);
+}
+
+.techHeader {
+  position: absolute;
+  top: clamp(70px, 12vh, 120px);
+  left: clamp(20px, 5vw, 72px);
+  font-family: var(--olf-mono);
+  font-size: 11px;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  max-width: 34vw;
+}
+
+.techHeader > p {
+  color: var(--olf-copper);
+}
+
+.techHeader h2 {
+  font-family: var(--olf-serif);
+  font-size: clamp(30px, 5vw, 58px);
+  letter-spacing: 0;
+  margin: 8px 0 28px;
+  text-transform: none;
+}
+
+.techList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 14px;
+}
+
+.techList li {
+  display: grid;
+  grid-template-columns: 28px 1fr;
+  align-items: baseline;
+  column-gap: 14px;
+  border-top: 1px solid rgba(20, 20, 26, 0.16);
+  padding-top: 10px;
+  font-size: 11px;
+  letter-spacing: 0.16em;
+}
+
+.techList li b {
+  color: var(--olf-copper);
+  font-weight: 400;
+}
+
+.techList li i {
+  grid-column: 2;
+  font-style: normal;
+  color: rgba(20, 20, 26, 0.5);
+  font-size: 10px;
+  margin-top: 4px;
+}
+
+.techSpecs {
+  position: absolute;
+  left: clamp(20px, 5vw, 72px);
+  bottom: clamp(50px, 10vh, 96px);
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  gap: 12px clamp(24px, 4vw, 54px);
+  font-family: var(--olf-mono);
+  letter-spacing: 0.1em;
+}
+
+.techSpecs dt {
+  color: rgba(20, 20, 26, 0.5);
+  text-transform: uppercase;
+  font-size: 9px;
+  letter-spacing: 0.2em;
+}
+
+.techSpecs dd {
+  margin: 2px 0 0;
+  font-size: 13px;
+}
+
+/* Light "design board" chrome during the technical phase. */
+.rootLight .topbar,
+.rootLight .wordmark {
+  color: #24242a;
+}
+
+/* ── Loader ─────────────────────────────────────────────── */
+.loader {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 28px;
+  background: var(--olf-bg);
+  transition: opacity 0.8s ease;
+}
+
+.loaderHidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.loaderMark {
+  font-family: var(--olf-serif);
+  font-size: clamp(34px, 6vw, 60px);
+  letter-spacing: 0.16em;
+}
+
+.loaderBar {
+  width: min(260px, 60vw);
+  height: 1px;
+  background: var(--olf-line);
+  position: relative;
+  overflow: hidden;
+}
+
+.loaderFill {
+  position: absolute;
+  inset: 0;
+  transform-origin: left;
+  background: var(--olf-gold);
+}
+
+.loaderCount {
+  font-family: var(--olf-mono);
+  font-size: 11px;
+  letter-spacing: 0.3em;
+  color: var(--olf-muted);
+}
+
+/* ── Static / reduced-motion fallback ──────────────────── */
+.staticDoc {
+  position: relative;
+  z-index: 1;
+  max-width: 860px;
+  margin: 0 auto;
+  padding: clamp(80px, 14vh, 160px) clamp(20px, 6vw, 40px) 120px;
+}
+
+.staticDoc h1 {
+  font-family: var(--olf-serif);
+  font-weight: 400;
+  font-size: clamp(44px, 8vw, 92px);
+  line-height: 0.95;
+  margin: 0 0 24px;
+}
+
+.staticDoc h1 em {
+  font-style: italic;
+  color: var(--olf-gold);
+}
+
+.staticSection {
+  border-top: 1px solid var(--olf-line);
+  padding: 40px 0;
+  display: grid;
+  grid-template-columns: 90px 1fr;
+  gap: 24px;
+}
+
+.staticSection h3 {
+  font-family: var(--olf-serif);
+  font-size: 28px;
+  margin: 0 0 8px;
+}
+
+.staticSection p {
+  color: var(--olf-muted);
+  margin: 0;
+}
+
+.staticIndex {
+  font-family: var(--olf-mono);
+  color: var(--olf-copper);
+  font-size: 13px;
+  letter-spacing: 0.2em;
+}
+
+.backLink {
+  pointer-events: auto;
+}
+
+@media (max-width: 720px) {
+  .rail {
+    display: none;
+  }
+  .hero {
+    align-content: end;
+    padding-bottom: clamp(80px, 16vh, 150px);
+  }
+  .hero::before {
+    content: '';
+    position: absolute;
+    inset: 40% 0 0;
+    background: linear-gradient(transparent, var(--olf-bg) 62%);
+    z-index: -1;
+  }
+  .heroTitle {
+    font-size: clamp(44px, 13vw, 66px);
+  }
+  .heroMeta {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+  .captions {
+    width: calc(100% - 40px);
+    bottom: clamp(40px, 12vh, 90px);
+  }
+  .captionBody {
+    max-width: 100%;
+  }
+  .techHeader {
+    max-width: 62vw;
+  }
+  .techHeader h2 {
+    margin-bottom: 18px;
+  }
+  .techList li i {
+    display: none;
+  }
+  .techSpecs {
+    grid-template-columns: repeat(2, auto);
+  }
+}
