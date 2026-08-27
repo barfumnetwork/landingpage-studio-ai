@@ -56,35 +56,39 @@ export function buildBottle(): BottleBuild {
   const root = new Group();
   root.name = 'olfazeta-bottle';
 
-  // ── BODY ── clean tapered vessel: narrow base → straight taper → defined
-  // shoulder that curves in to the neck (a lathed silhouette).
+  // ── BODY ── architectural truncated-cone vessel: flat bottom, straight
+  // tapered sides, a SHARP shoulder edge (short vertical + tight bevel) and a
+  // flat top shoulder — not a rounded urn. The cross-section is then flattened
+  // (depth < width) to match the real 74 × 50 mm footprint.
+  const ELLIPSE = 0.72; // depth / width ≈ 50 / 74
   const bodyProfile: [number, number][] = [
-    [0.0, -1.62],
-    [0.38, -1.6],
-    [0.44, -1.48],
-    [0.52, -1.0],
-    [0.58, -0.3],
-    [0.62, 0.34],
-    [0.63, 0.5],
-    [0.58, 0.62],
-    [0.42, 0.71],
-    [0.24, 0.74],
-    [0.17, 0.75],
+    [0.0, -1.62], // bottom centre
+    [0.4, -1.62], // flat bottom
+    [0.45, -1.57], // tight bottom bevel
+    [0.462, -1.5],
+    [0.63, 0.58], // long straight taper up to the widest shoulder
+    [0.635, 0.66], // near-vertical shoulder wall → crisp edge
+    [0.6, 0.71], // tight shoulder bevel
+    [0.5, 0.74], // flat top shoulder
+    [0.28, 0.745],
+    [0.2, 0.745], // neck bore
   ];
-  const bodyMesh = new Mesh(track(latheProfile(bodyProfile)), materials.body);
+  const bodyGeo = track(latheProfile(bodyProfile));
+  bodyGeo.scale(1, 1, ELLIPSE);
+  const bodyMesh = new Mesh(bodyGeo, materials.body);
   bodyMesh.name = 'body-glass';
   bodyMesh.castShadow = true;
   const body = new Group();
   body.name = 'part-body';
   body.add(bodyMesh);
 
-  // Label — a curved segment hugging the front (+Z) of the body. The arc is
-  // centred on +Z (theta 0) so it faces the camera; radius sits just proud of
-  // the glass so it never z-fights the surface.
-  const labelGeo = track(new CylinderGeometry(0.632, 0.638, 0.74, 48, 1, true, -0.4, 0.8));
+  // Label — a curved segment on the front (+Z), flattened by the same factor so
+  // it hugs the elliptical face and reads almost flat, like the real bottle.
+  const labelGeo = track(new CylinderGeometry(0.6, 0.605, 0.74, 48, 1, true, -0.44, 0.88));
+  labelGeo.scale(1, 1, ELLIPSE);
   const label = new Mesh(labelGeo, materials.label);
   label.name = 'body-label';
-  label.position.set(0, 0.02, 0);
+  label.position.set(0, 0.03, 0);
   body.add(label);
 
   // ── NECK ── short threaded cylinder above the shoulder (hidden when capped).
